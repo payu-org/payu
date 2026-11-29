@@ -829,8 +829,6 @@ class Experiment(object):
         # Decrement run counter on successful run
         stop_file_path = os.path.join(self.control_path, 'stop_run')
         if os.path.isfile(stop_file_path):
-            assert os.stat(stop_file_path).st_size == 0
-
             if os.stat(stop_file_path).st_size != 0:
                 raise errors.PayuRuntimeError(
                     f"Stop file {stop_file_path} is not empty. ")
@@ -1152,7 +1150,12 @@ class Experiment(object):
         legacy_pbs_log_path = os.path.join(self.control_path, 'pbs_logs')
 
         if os.path.isdir(legacy_pbs_log_path):
-            assert not os.path.isdir(pbs_log_path)
+            if os.path.isdir(pbs_log_path):
+                raise errors.PayuRuntimeError(
+                    f"Cannot move legacy PBS logs from {legacy_pbs_log_path}: "
+                    f"{pbs_log_path} already exists. Merge or remove one of "
+                    "these directories and rerun."
+                )
             print('payu: Moving pbs_logs to {0}'.format(pbs_log_path))
             shutil.move(legacy_pbs_log_path, pbs_log_path)
         else:
