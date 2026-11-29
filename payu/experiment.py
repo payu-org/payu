@@ -230,7 +230,10 @@ class Experiment(object):
     def init_models(self):
 
         self.model_name = self.config.get('model')
-        assert self.model_name
+
+        if not self.model_name:
+            raise errors.PayuConfigError("No model specified in config.yaml \
+                                          (missing 'model' field)")
 
         model_fields = ['model', 'exe', 'input', 'ncpus', 'npernode', 'build',
                         'mpthreads', 'exe_prefix', 'model_config']
