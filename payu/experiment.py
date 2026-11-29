@@ -267,11 +267,12 @@ class Experiment(object):
             self.model = None
 
     def set_counters(self, keep_run_number=False):
-        
+
         # Assume that ``set_paths`` has already been called
         if not self.archive_path:
-            raise errors.PayuRuntimeError("Archive path is not set: set_paths() must \
-                                           be called before set_counters().")
+            raise errors.PayuRuntimeError(
+                "Archive path is not set: set_paths() must "
+                "be called before set_counters().")
 
         current_counter = os.environ.get('PAYU_CURRENT_RUN')
         self.counter = int(current_counter) if current_counter is not None else None
@@ -316,8 +317,11 @@ class Experiment(object):
 
         if stacksize == 'unlimited':
             stacksize = resource.RLIM_INFINITY
-        else:
-            assert type(stacksize) is int
+        elif type(stacksize) is not int:
+            raise errors.PayuConfigError(
+                f"Invalid stacksize '{stacksize}' in config.yaml: "
+                "must be an integer (in bytes) or 'unlimited'."
+            )
 
         resource.setrlimit(resource.RLIMIT_STACK,
                            (stacksize, resource.RLIM_INFINITY))
@@ -826,6 +830,11 @@ class Experiment(object):
         stop_file_path = os.path.join(self.control_path, 'stop_run')
         if os.path.isfile(stop_file_path):
             assert os.stat(stop_file_path).st_size == 0
+
+            if os.stat(stop_file_path).st_size != 0:
+                raise errors.PayuRuntimeError(
+                    f"Stop file {stop_file_path} is not empty. ")
+
             os.remove(stop_file_path)
             print('payu: Stop file detected; terminating resubmission.')
             self.n_runs = 0
