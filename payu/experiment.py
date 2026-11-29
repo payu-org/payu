@@ -1171,7 +1171,10 @@ class Experiment(object):
                 cmd = 'rm -rf {0}'.format(self.archive_path)
                 cmd = shlex.split(cmd)
                 rc = sp.call(cmd)
-                assert rc == 0
+                if rc != 0:     # if the command did 'not' succeed...
+                    raise errors.PayuRuntimeError(      # stop with a payu error
+                        f"Failed to remove archive path {self.archive_path} "
+                        f"(rm exited with code {rc}).")
 
             if os.path.islink(self.archive_sym_path):
                 print('Removing symlink {0}'.format(self.archive_sym_path))
@@ -1190,7 +1193,11 @@ class Experiment(object):
             cmd = 'rm -rf {0}'.format(self.work_path)
             cmd = shlex.split(cmd)
             rc = sp.call(cmd)
-            assert rc == 0
+            if rc != 0:
+                raise errors.PayuRuntimeError(
+                    f"Failed to remove work path {self.work_path} "
+                    f"(rm exited with code {rc})."
+                )
 
         if os.path.islink(self.work_sym_path):
             print('Removing symlink {0}'.format(self.work_sym_path))
