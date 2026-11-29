@@ -71,10 +71,10 @@ class Cice(Model):
 
         try:
             res_path = os.path.normpath(setup_nml['restart_dir'])
-        except KeyError:
-            raise RuntimeError(
+        except KeyError as exc:
+            raise errors.PayuRuntimeError(
                 f"`restart_dir` must be set in {self.ice_nml_fname} for payu to run"
-            )
+            ) from exc
         input_dir = setup_nml.get('input_dir', None)
 
         if input_dir is None:
@@ -91,7 +91,11 @@ class Cice(Model):
         grid_nml = self.ice_in['grid_nml']
         path, _ = os.path.split(grid_nml['grid_file'])
         if path and not path == os.path.curdir:
-            assert not os.path.isabs(path)
+            if os.path.isabs(path):
+                raise errors.PayuConfigError(
+                    f"grid_file in {self.ice_nml_fname} must be a relative path, "
+                    f"not an absolute path ({path})."
+                )
             path = os.path.normpath(path)
             # Get input_dir from grid_file path unless otherwise specified
             if input_dir is None:
@@ -258,6 +262,13 @@ class Cice(Model):
         # CICE namelist.
         setup_nml['npt'] = run_runtime / setup_nml['dt']
         assert (prior_runtime_seconds % setup_nml['dt'] == 0)
+
+        if prior_runtime_seconds % setup_nml['dt'] != 0:
+            raise errors.PayuConfigError(
+                f"Prior runtime ({prior_runtime_seconds} s) is not a whole number "
+                f"of CICE timesteps (dt = {setup_nml['dt']} s in {self.ice_nml_fname}). "
+                "Check that dt has not changed since the previous run."
+            )
         setup_nml['istep0'] = int(prior_runtime_seconds / setup_nml['dt'])
 
     def set_local_timestep(self, t_step):

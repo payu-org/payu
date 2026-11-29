@@ -23,6 +23,7 @@ import f90nml
 from payu.fsops import make_symlink
 from payu.models.model import Model, IntakeMixin
 import payu.calendar as cal
+from payu import errors
 
 
 class Access(IntakeMixin, Model):
@@ -206,7 +207,12 @@ class Access(IntakeMixin, Model):
                     s = f.read()
                     m = re.search(r"^[ \t]*\$RUNTIME.*?^[ \t]*(\d+)", s,
                                   re.MULTILINE | re.DOTALL)
-                    assert (m is not None)
+
+                    if m is None:
+                        raise errors.PayuConfigError(
+                            f"Could not find a $RUNTIME entry in {namcouple}. "
+                            "Check the namcouple file has a '$RUNTIME' line followed by a number."
+                        )
                     s = s[:m.start(1)] + str(run_runtime) + s[m.end(1):]
 
                 with open(namcouple, 'w') as f:
