@@ -267,8 +267,11 @@ class Experiment(object):
             self.model = None
 
     def set_counters(self, keep_run_number=False):
+        
         # Assume that ``set_paths`` has already been called
-        assert self.archive_path
+        if not self.archive_path:
+            raise errors.PayuRuntimeError("Archive path is not set: set_paths() must \
+                                           be called before set_counters().")
 
         current_counter = os.environ.get('PAYU_CURRENT_RUN')
         self.counter = int(current_counter) if current_counter is not None else None
