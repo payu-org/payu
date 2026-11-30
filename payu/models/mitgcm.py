@@ -271,7 +271,6 @@ class Mitgcm(Model):
                 os.path.join(self.work_path, 'STDOUT.tar.bz2'))
 
             rc = sp.Popen(shlex.split(cmd) + stdout_files).wait()
-            assert rc == 0
 
             if rc != 0:
                 raise errors.PayuRuntimeError(
