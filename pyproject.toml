@@ -34,10 +34,11 @@ dependencies = [
     "netCDF4",
     "jsonschema", 
     "colorama",
-    "filelock>=3.30.0",
+    "filelock >=3.30.0",
     "questionary",
     "pint",
-    "hpcpy >=0.9.0",
+    "hpcpy >=0.13.0",
+    "lxml==6.2.0", # Temporarily pin lxml to 6.2.0 because it doesn't support python3.15
 ]
 
 [project.optional-dependencies]
