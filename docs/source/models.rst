@@ -690,7 +690,8 @@ Submodels:
 - Unified Model (UM). The atmospheric component, with changes compared to ACCESS-ESM1.5 
   which integrate the CABLE3 land surface model. Technical details are available on the 
   `UK Met Office UM website <https://www.metoffice.gov.uk/research/approach/modelling-systems/unified-model>`_.
-- Modular Ocean Model version 5 (MOM5). The ocean component.
+- Modular Ocean Model version 5 (MOM5). The ocean component with integrated ocean biogeochemistry 
+  (`WOMBATlite <https://wombat-docs.readthedocs.io/stable/Model_description/WOMBATlite_model_description/>`_).
   Please see the relevant `Modular Ocean Model documentation <https://mom-ocean.github.io>`_ for technical details.
 - CICE Sea Ice Model, version 5 (CICE5). Please see the 
   `CICE5 user's guide <https://github.com/ACCESS-NRI/cice5/blob/master/doc/cicedoc.pdf>`_
