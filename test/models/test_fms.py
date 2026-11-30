@@ -480,14 +480,15 @@ def mom6_collate_case(tmp_path, monkeypatch):
                 "restart": True,
                 "ncpus": 2,
             }
-        }
+        },
+        user_modules_paths=[],
     )
 
     model = SimpleNamespace(
         output_path=str(output_path),
         prior_restart_path=str(restart_path),
         expt=expt,
-        expand_executable_path=lambda path: path,
+        expand_executable_path=lambda path, search_paths: path,
     )
     expt.models = [model]
 
