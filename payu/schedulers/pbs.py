@@ -359,7 +359,7 @@ class PBS(Scheduler):
 
     def submit(self, pbs_script, pbs_config, pbs_vars=None, python_exe=None, 
                dry_run=False, depends_on=None, postscript=False,
-               archive_path=None, current_run=None):
+               archive_path=None, current_run=None, job_type=None):
         """Prepare a correct PBS command string"""
         # Initialisation
         if pbs_vars is None:
@@ -367,11 +367,16 @@ class PBS(Scheduler):
 
         # Configure where rendered job script is written to,
         # Use the archive path if exists, otherwise use home directory
-        base = Path(archive_path) if archive_path is not None else Path.home()
-        job_script_dir = base / ".hpcpy" / "job_scripts"
+        if archive_path is not None:
+            job_script_dir = Path(archive_path) / "job_scripts"
+        else:
+            job_script_dir = Path.home() / ".job_scripts"
+            warnings.warn(
+                f"Archive path is not set, using default job script directory: {job_script_dir}."
+            )
 
         if current_run is not None:
-            job_script_dir = job_script_dir / f"{current_run}"
+            job_script_dir = job_script_dir / f"{current_run}" / f"{job_type}"
 
         # Initialise the PBSClient object
         client = hpcpy.client.pbs.PBSClient(job_script_dir = job_script_dir)
@@ -495,7 +500,7 @@ class PBS(Scheduler):
         envmod.setup()
 
         # Pop PAYU_JOB_SCRIPT_TEMPLATE from pbs_vars if user has set it
-        job_script_template = pbs_vars.pop('PAYU_JOB_SCRIPT_TEMPLATE', SCRIPT_TEMPLATE)  
+        job_script_template = pbs_vars.get('PAYU_JOB_SCRIPT_TEMPLATE', SCRIPT_TEMPLATE)  
 
         # Submit with HPCpy PBSClient
         job_or_cmd = client.submit(

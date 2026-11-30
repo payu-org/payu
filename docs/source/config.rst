@@ -670,7 +670,7 @@ Miscellaneous
    and each module listed under ``load`` (see :ref:`job-script-templates`).
    Modules loaded in the shell before ``payu run`` are not carried into the job.
    Therefore, all required modules and module directories
-   must be explicitly specified in this configuration.
+   must be explicitly specified in a configuration.
 
    Before submitting a job, payu checks that the ``mpirun`` command is found
    in a ``$PATH`` directory added by the listed modules. 

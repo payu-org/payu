@@ -325,15 +325,16 @@ For example, a rendered job script for a run job would be similar to::
    /path/to/payu/bin/python3 /path/to/payu/bin/payu-run
 
 You can run `payu run --dry-run` to generate the job script without submitting it to the scheduler.
-Rendered job scripts are saved in ``.hpcpy/job_scripts`` inside the experiment's archive directory, 
+Rendered job scripts are saved in ``hpcpy/job_scripts`` inside the experiment's archive directory, 
 or in ``$HOME/.hpcpy/job_scripts`` if there is no archive directory. 
 
-To override the default job script template, please use the ``--script-template/-t`` option::
+The default job script template can be overridden with the ``--script-template/-t`` option::
 
    payu run -t /path/to/my_template.sh 
 
 A custom template should retain the ``{{ modules_head }}``, ``{{ python_exe }}``
 and ``{{ payu_exe }}`` placeholders. 
+The customised template will be used for subsequent collate and sync jobs.
 
 Monitoring payu jobs
 ====================

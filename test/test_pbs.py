@@ -13,6 +13,8 @@ from payu.schedulers import pbs
 from payu.schedulers import index as scheduler_index
 from payu.schedulers.pbs import PBS
 import payu.errors as errors
+from payu.subcommands import run_cmd, collate_cmd, sync_cmd
+from payu.schedulers.pbs import SCRIPT_TEMPLATE
 
 from .common import cd
 from .common import tmpdir, ctrldir, labdir, payudir, archive_dir
@@ -23,6 +25,8 @@ from .common import make_payu_exe
 verbose = True
 
 config = copy.deepcopy(original_config)
+
+USER_TEMPLATE = "/path/to/user_template.sh"
 
 test_storage_groups = ['x00', 'xyz999', 'y00', 'c000', 'mm02', 'm000', 'mm01', 'a000', 'tm70', 'aa30']
 mock_job_script_path = Path("/mock/path/to/job_script.sh")
@@ -424,7 +428,9 @@ def test_run(mock_job_script, mock_get_user_groups):
         # With launch script env and file exists, but no current_run provided
         (True, True, False, None, "/path/to/python payu-run"),
         # With launch script env, file exists, and file is executable
-        (True, True, True, 30, None)
+        (True, True, True, 30, None),
+        # When script_template is provided by user
+        (False, False, False, 30, "/path/to/python payu-run"),
     ],
 )
 def test_submit_launcher_script_setting(
@@ -451,14 +457,18 @@ def test_submit_launcher_script_setting(
                     python_exe="/path/to/python", 
                     dry_run=True,
                     archive_path=Path(tmp_path) / "archive",
-                    current_run=current_run
+                    current_run=current_run,
+                    job_type="run"
                     )
 
     # Assert the script is rendered into correct directory
-    base_dir = Path(tmp_path) / "archive" / ".hpcpy" / "job_scripts"
-    script_dir = base_dir / f"{current_run}" if current_run is not None else base_dir
+    base_dir = Path(tmp_path) / "archive" / "job_scripts"
+    script_dir = base_dir / f"{current_run}" / "run" if current_run is not None else base_dir
     script_files = list(script_dir.glob("*"))
     assert len(script_files) == 1, f"Expected 1 file, found {len(script_files)}"
+
+    # Assert the script is rendered from default SCRIPT_TEMPLATE
+    assert script_files[0].name.startswith(f"{Path(SCRIPT_TEMPLATE).stem}_")
 
     if file_exe:
         expected_cmd = f"{tmp_path}/launcher.sh /path/to/python payu-run"
@@ -628,3 +638,74 @@ def test_validate_memory_with_queue_limits_format(mock_get_queue_node_shape, pbs
     """Test that an error is raised if the memory string format is invalid."""
     with pytest.raises(ValueError, match=fr"Memory string '{pbs_mem}' has invalid format, must end with PB, TB, GB, MB, KB, B, or no unit."):
         PBS.validate_memory_with_queue_limits(pbs_mem, "normalsr", 48) 
+
+
+@patch("payu.cli.submit_job")
+def test_script_template_propagate_to_collate_sync(mock_cli_submit, monkeypatch):
+    """ This is an integrated test for the propagation behaviour of script template 
+    from run to collate/sync jobs. """
+    job_config = {"project": "x00", "walltime": "1:00:00", "jobname": "test-run"}
+
+    # When user call payu run --script-template TEMPLATE
+    expt = Mock(scheduler_name="none", counter=1, force=False,
+                work_path="/test/work/")
+
+    with patch.object(run_cmd, "Laboratory"), \
+         patch.object(run_cmd, "Experiment", return_value=expt), \
+         patch.object(run_cmd.fsops, "read_config",
+                      return_value=dict(job_config)):
+        run_cmd.runcmd(model_type=None, config_path=None, init_run=None,
+                n_runs=1, lab_path=None, script_template=USER_TEMPLATE)
+
+    # Confirm that the cli.submit_job is called with TEMPLATE inside the pbs_vars
+    pbs_vars = mock_cli_submit.call_args.args[2]
+    assert pbs_vars["PAYU_JOB_SCRIPT_TEMPLATE"] == USER_TEMPLATE
+
+    # Inside the run job: mock the environment variable
+    monkeypatch.setenv("PAYU_JOB_SCRIPT_TEMPLATE",
+                       pbs_vars["PAYU_JOB_SCRIPT_TEMPLATE"])
+
+    # Collate and sync are submitted inside this run job
+    for module, submit in [(collate_cmd, collate_cmd.submit_collate),
+                           (sync_cmd, sync_cmd.submit_sync)]:
+        mock_cli_submit.reset_mock()
+        with patch.object(module, "Laboratory"), \
+             patch.object(module, "Experiment"), \
+             patch.object(module, "read_config",
+                          return_value=dict(job_config)):
+            submit(1, depends_on="123.gadi-pbs", config={"sync": {}})
+
+        # Check that cli.submit_job is called with the USER_TEMPLATE inside the pbs_vars
+        pbs_vars = mock_cli_submit.call_args.args[2]
+        assert pbs_vars["PAYU_JOB_SCRIPT_TEMPLATE"] == USER_TEMPLATE
+
+
+@patch("payu.schedulers.pbs.hpcpy.client.pbs.PBSClient")
+@patch("payu.schedulers.pbs.check_exe_path", side_effect=lambda x, y: y)
+@patch("payu.schedulers.pbs.get_user_groups", return_value=test_storage_groups)
+def test_pbs_submit_use_templtate_from_vars(mock_get_user_groups, mock_check_exe_path, mock_submit, tmp_path):
+    """ Test that the PBS scheduler uses the script template from pbs_vars if provided. """
+
+    config = {
+        "control_path": "/f/data/xyz999/experiment",
+        "laboratory": "/f/data/c000/blah",
+        "shortpath": "/f/data/y00",
+        "queue": "normal",
+        "jobname": "test-job",
+        "project": "x00",
+        "walltime": "1:00:00",
+        "ncpus": 48,
+        "mem": "192GB"
+    }
+    pbs_vars = {'PAYU_JOB_SCRIPT_TEMPLATE': USER_TEMPLATE}
+
+    PBS().submit("payu-run", config, pbs_vars,
+                 python_exe="/f/data/m000/python/bin/python",
+                 dry_run=True, archive_path=tmp_path / "archive")
+
+    # Check that the user job script template is used by hpcpy
+    submit_kwargs = mock_submit.return_value.submit.call_args.kwargs
+    assert submit_kwargs["job_script"] == USER_TEMPLATE
+
+    # Confirm that the template is passed onto the job environment for subsequent jobs (collate/sync)
+    assert submit_kwargs["variables"]["PAYU_JOB_SCRIPT_TEMPLATE"] == USER_TEMPLATE 

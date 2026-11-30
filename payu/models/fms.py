@@ -177,12 +177,12 @@ def fms_collate(model):
     # Check config for collate executable
     mppnc_path = collate_config.get('exe')
     if mppnc_path is None:
-        for f in os.listdir(model.expt.lab.bin_path):
-            if f == default_exe:
-                mppnc_path = os.path.join(model.expt.lab.bin_path, f)
-                break
+        mppnc_path = default_exe
+        search_paths = [model.expt.lab.bin_path]
     else:
-        mppnc_path = model.expand_executable_path(mppnc_path)
+        search_paths = model.expt.user_modules_paths
+
+    mppnc_path = model.expand_executable_path(mppnc_path, search_paths)
 
     if not mppnc_path:
         raise FileNotFoundError('No mppnccombine program found')

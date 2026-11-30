@@ -35,6 +35,13 @@ commands, e.g.:
     $ module unuse dir # Remove dir from $MODULEPATH
 """
 
+MPI_NOT_FOUND_HELP = """'mpirun' command not found in PATH.
+Since payu 1.4.1, payu no longer automatically loads OpenMPI.
+Please add the appropriate OpenMPI module to your config, for example:
+  modules:
+    load:
+      - openmpi/<version>
+ You can use `module avail openmpi` to check available versions."""
 
 def setup(basepath=DEFAULT_BASEPATH, verbose=True):
     """Set the environment modules used by the Environment Module system."""
@@ -118,47 +125,32 @@ def module(command, *args):
 
 def check_for_mpirun(user_added_paths):
     """Check if mpirun is available in the PATH."""
-    exe_paths = []
+    # collect all mpirun paths from the user added PATH and $PATH itself
+    search_paths = os.pathsep.join([*user_added_paths, os.environ.get('PATH', '')])
 
-    # collect all mpirun paths from the user added PATH
-    for path in user_added_paths:
-        exe_paths.append(shutil.which('mpirun', path=path))
+    # Use shutil.which to find the first mpirun in the search paths
+    mpi_path = shutil.which('mpirun', path=search_paths)
 
     # If mpirun paths are all None, raise error
-    if not any(exe_paths):
-        raise errors.PayuConfigError(
-            f"'mpirun' command not found in PATH.\n"
-            f"Since payu 1.4.1, payu no longer automatically loads OpenMPI.\n"
-            f"Please add the appropriate OpenMPI module to your config, for example:\n"
-            f"  modules:\n"
-            f"    load:\n"
-            f"      - openmpi/<version>\n"
-            f"You can use `module avail openmpi` to check available versions."
-            )
+    if mpi_path is None:
+        raise errors.PayuConfigError(MPI_NOT_FOUND_HELP)
 
-    found_paths = [path for path in exe_paths if path is not None]
-    print(f'payu: Found mpirun executable at {found_paths}.')
+    print(f'payu: Found mpirun executable at {mpi_path}.')
 
 def cmd_to_load_module(modulepaths=None, module=None):
     """Return a string of commands required to load a module from the specified paths.
     If no modulepaths or module is specified, the command will only purge all modules."""
     cmds = ["module purge"]
     if modulepaths:
-        cmds.append(f"module use {' '.join(modulepaths)}")
+        cmds.append("module use " + " ".join(shlex.quote(p) for p in modulepaths))
     if module:
-        cmds.append(f"module load {module}")
+        cmds.append(f"module load {shlex.quote(module)}")
     return ' && '.join(cmds)
 
 def get_modules_and_paths(cmd):
     """Run cmd in a shell subprocess and return (loaded modules, PATH entries) afterwards."""
-    # Check if MODULESHOME exists in os.environ
-    if not check_moduleshome_exist(cmd):
-        return set(), set()
-
     # Prepare a command to load the module and print the PATH variable
-    moduleshome = os.environ['MODULESHOME']
     cmd = (# Test without the init/bash but only the cmd, because we don't like moduleshome anymore
-        #f"source {moduleshome}/init/bash &&"
         f"{cmd} >/dev/null && "
         "printf '%s\\0%s' \"$LOADEDMODULES\" \"$PATH\""
     )
@@ -282,7 +274,8 @@ def run_module_cmd(subcommand, *args, modulepaths=None):
     
     if modulepaths:
         # Properly evaluate the module use command output before running the main command
-        bash_commands.append(f"eval $({modulecmd} use {' '.join(modulepaths)})")
+        paths = " ".join(shlex.quote(p) for p in modulepaths)
+        bash_commands.append(f'eval "$({modulecmd} use {paths})"')
     
     bash_commands.append(f"{modulecmd} {subcommand} {' '.join(args)}")
     
