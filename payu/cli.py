@@ -134,7 +134,8 @@ def get_model_type(model_type, config):
 def set_env_vars(init_run=None, n_runs=None, lab_path=None, dir_path=None,
                  reproduce=None, force=False, force_prune_restarts=False,
                  sync_restarts=False, sync_ignore_last=False, runlog_off=False,
-                 repeat=False, script_template=None, exist_workflow=False):
+                 repeat=False, script_template=None, exist_workflow=False,
+                 mpi_check=True):
     """Construct the environment variables used by payu for resubmissions."""
     payu_env_vars = {}
 
@@ -201,11 +202,15 @@ def set_env_vars(init_run=None, n_runs=None, lab_path=None, dir_path=None,
     if repeat:
         payu_env_vars['PAYU_REPEAT'] = repeat
 
+    # Explicit CLI flag wins; otherwise inherit from the parent job's environment
+    script_template = script_template or os.environ.get('PAYU_JOB_SCRIPT_TEMPLATE')
     if script_template:
-        payu_env_vars['PAYU_JOB_SCRIPT_TEMPLATE'] = script_template
+        payu_env_vars['PAYU_JOB_SCRIPT_TEMPLATE'] = os.path.abspath(os.path.expanduser(script_template))
         
     if exist_workflow:
        payu_env_vars['PAYU_EXIST_WORKFLOW'] = exist_workflow
+
+    payu_env_vars['PAYU_MPI_CHECK'] = mpi_check
 
     # Pass on stacktrace and log level to PBS as environment variables
     if os.environ.get('PAYU_STACKTRACE'):
@@ -217,7 +222,7 @@ def set_env_vars(init_run=None, n_runs=None, lab_path=None, dir_path=None,
 
 
 def submit_job(script, config, vars=None, expt=None, current_run=None, 
-               type=None, dry_run=False, depends_on=None, postscript=False):
+               job_type=None, dry_run=False, depends_on=None, postscript=False):
     """Submit a userscript the scheduler and return the job ID"""
 
     sched_name = config.get('scheduler', DEFAULT_SCHEDULER_CONFIG)
@@ -236,8 +241,9 @@ def submit_job(script, config, vars=None, expt=None, current_run=None,
                                    depends_on=depends_on, 
                                    postscript=postscript,
                                    archive_path=Path(expt.archive_path) if expt is not None else None,
-                                   current_run=current_run)
-                print(f"---- Dry run (submission skipped) -----\n"
+                                   current_run=current_run,
+                                   job_type=job_type)
+                print(f"---- {job_type.capitalize()} dry run (submission skipped) -----\n"
                     f"Generated command: {cmd}")
                 return None
             else:
@@ -249,8 +255,9 @@ def submit_job(script, config, vars=None, expt=None, current_run=None,
                                    depends_on=depends_on, 
                                    postscript=postscript,
                                    archive_path=Path(expt.archive_path) if expt is not None else None,
-                                   current_run=current_run)
-                print(f"------ Job submitted ------\n"
+                                   current_run=current_run,
+                                   job_type=job_type)
+                print(f"------ {job_type.capitalize()} job submitted ------\n"
                     f"Submitted command: {job.history[-1]}")
                 job_id = job.id
                 print(f"Job ID: {job_id}")
@@ -294,7 +301,7 @@ def submit_job(script, config, vars=None, expt=None, current_run=None,
         write_queued_job_file(
             archive_path=Path(expt.archive_path),
             job_id=job_id,
-            type=type,
+            type=job_type,
             scheduler=expt.scheduler,
             metadata=expt.metadata,
             current_run=current_run,

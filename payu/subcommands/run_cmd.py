@@ -63,7 +63,8 @@ def runcmd(model_type, config_path, init_run, n_runs, lab_path,
                                 force_prune_restarts=force_prune_restarts,
                                 runlog_off=runlog_off,
                                 repeat=repeat,
-                                script_template=script_template)
+                                script_template=script_template,
+                                mpi_check=mpi_check)
 
     # Initialise Experiment early so we can detect scheduler
     # Run experiment initialisation to update metadata,
@@ -181,7 +182,7 @@ def runcmd(model_type, config_path, init_run, n_runs, lab_path,
     expt.setup_modules()
     
     cli.submit_job('payu-run', pbs_config, pbs_vars, expt, 
-                   current_run, type='run', 
+                   current_run, job_type='run', 
                    dry_run=dry_run)
 
 def runscript(**run_args):

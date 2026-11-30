@@ -75,7 +75,7 @@ def runcmd(model_type=None, config_path=None, init_run=None, lab_path=None, dir_
 
     # Submit PBS job with expt = None so no job file is written
     job_id = cli.submit_job('payu-catalog', pbs_config, pbs_vars, expt=None,
-                            dry_run=dry_run, depends_on=depends_on)
+                            dry_run=dry_run, depends_on=depends_on, job_type='catalog')
     return job_id
 
 

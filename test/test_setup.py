@@ -66,6 +66,40 @@ def test_init():
     for subdir in ['bin', 'input', 'archive', 'codebase']:
         assert((labdir / subdir).is_dir())
 
+@pytest.mark.parametrize(
+    "mpicheck_arg, mpicheck_env, expected_mpicheck",
+    [
+        (True, "True", True),
+        (False, "True", False),
+        (True, "False", False)
+    ]
+)
+def test_init_with_mpicheck(monkeypatch, mpicheck_arg, mpicheck_env, expected_mpicheck):
+    """Test that mpi_check flag works as expected and experiment initialises successfully."""
+    write_config(config_orig)
+    make_inputs()
+
+    monkeypatch.setenv('PAYU_MPI_CHECK', mpicheck_env)
+    fake_paths = {'/This/is/a/fake/path'}
+
+    with cd(ctrldir):
+        lab = payu.laboratory.Laboratory(lab_path=str(labdir))
+        with patch('payu.experiment.envmod.check_user_modulepaths',
+                   return_value=(set(), fake_paths)), \
+            patch('payu.envmod.check_for_mpirun') as mock_check:
+            expt = payu.experiment.Experiment(lab, mpi_check=mpicheck_arg)
+            expt.setup_modules()
+
+    assert expt.mpi_check is mpicheck_arg
+    if expected_mpicheck:
+        mock_check.assert_called_once_with(fake_paths)
+    else:
+        mock_check.assert_not_called()
+
+    for subdir in ['bin', 'input', 'archive', 'codebase']:
+        assert((labdir / subdir).is_dir())
+    
+
 
 def make_config_files():
     """

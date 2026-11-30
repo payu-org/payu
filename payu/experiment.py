@@ -328,8 +328,9 @@ class Experiment(object):
         # Store the path added by user modules, later used in model calss to determine executable paths
         self.user_modules_paths = added_paths
 
-        # # Check if mpi command in any of the added_paths, if not raise error
-        if self.mpi_check:
+        if self.mpi_check is False or str_to_bool(os.environ.get('PAYU_MPI_CHECK', 'True').lower()) == False:
+            print(f"MPIrun executable check is disabled.")
+        else:
             envmod.check_for_mpirun(added_paths)
 
     def set_expt_pathnames(self):
@@ -993,7 +994,6 @@ class Experiment(object):
         )
 
         # RUN any user scripts before syncing archive
-        # envmod.setup()
         pre_sync_script = self.userscripts.get('sync')
         if pre_sync_script:
             self.run_userscript(pre_sync_script, 'sync')
