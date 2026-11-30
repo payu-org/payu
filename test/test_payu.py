@@ -504,7 +504,7 @@ def test_repeat_runs_archive(setup_test_dir, capsys):
 
     with cd(ctrldir):
         lab = payu.laboratory.Laboratory(lab_path=str(labdir))
-        expt = payu.experiment.Experiment(lab, repeat=True)
+        expt = payu.experiment.Experiment(lab, repeat=True, mpi_check=False)
 
         # Remove the workdir created in setup_test_dir, 
         # so expt.setup can create the correct symlink

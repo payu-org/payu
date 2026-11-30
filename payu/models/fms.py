@@ -252,8 +252,6 @@ def fms_collate(model):
 
             mnc_tiles[t_dir][t_base].append(t_fname)
 
-    # print(mnc_tiles)
-
     # generate a dictionary of full hashes for uncollated tile files
     uncollate_hashes_dict = get_restart_uncollated_hashes(mnc_tiles, model)
 
