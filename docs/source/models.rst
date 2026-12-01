@@ -479,6 +479,34 @@ The table below shows the source files and their corresponding archive locations
      - ``${ARCHIVE}/restart00N/``
 
 
+.. _mom6-restart-metadata:
+
+MOM6 restart metadata
+^^^^^^^^^^^^^^^^^^^^^
+
+For ACCESS-OM3 and standalone MOM6 experiments, payu records the effective
+MOM6 restart decomposition in the archived ``restart_metadata.yaml`` file using
+information from the runtime-generated ``MOM_parameter_doc.layout`` file.
+For example::
+
+   mom6_restart:
+     layout: [22, 15]
+     io_layout: [1, 1]
+     representation: collated
+
+The ``layout`` and ``io_layout`` fields record the MOM6 processor and I/O layouts,
+respectively. When ``IO_LAYOUT = 0,0``, payu records ``LAYOUT`` as the effective
+I/O layout.
+
+The ``representation`` field is ``tiled`` if the restart directory contains
+any tiled NetCDF files and ``collated`` otherwise. Payu updates this field after
+successful restart collation, including when you run
+``payu collate -d archive/restartXXX``. The original processor and I/O layouts
+are preserved.
+
+If the runtime layout information is unavailable, payu omits ``mom6_restart``.
+
+
 ACCESS-ESM1.5
 ==============
 
