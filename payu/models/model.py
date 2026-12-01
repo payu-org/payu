@@ -131,12 +131,6 @@ class Model(object):
 
                 self.input_paths.append(input_dir)
             else:
-                # Test for path relative to /${lab_path}/input/${model_name}
-                if not self.input_basepath:
-                    raise errors.PayuRuntimeError(
-                        f"Cannot resolve input path '{input_dir}': it does not exist and "
-                        "the laboratory input path is not set "
-                    )
                 rel_path = os.path.join(self.input_basepath, input_dir)
                 if os.path.exists(rel_path):
                     # Resolve symlinks
