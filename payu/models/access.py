@@ -209,7 +209,7 @@ class Access(IntakeMixin, Model):
                                   re.MULTILINE | re.DOTALL)
 
                     if m is None:
-                        raise errors.PayuConfigError(
+                        raise errors.PayuRuntimeError(
                             f"Could not find a $RUNTIME entry in {namcouple}. "
                             "Check the namcouple file has a '$RUNTIME' line followed by a number."
                         )
