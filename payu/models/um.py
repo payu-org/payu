@@ -375,7 +375,7 @@ def time_to_um_time(seconds):
 
     Only days are supported.
     """
-    
+
     if seconds % 86400 != 0:
         raise errors.PayuConfigError(
             "UM runtime must be whole number of days, "

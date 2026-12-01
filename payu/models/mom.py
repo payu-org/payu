@@ -9,6 +9,7 @@ import f90nml
 from payu.models.fms import Fms
 from payu.models.mom_mixin import MomMixin
 from payu.fsops import make_symlink
+from payu import errors
 
 
 class Mom(MomMixin, Fms):
@@ -75,6 +76,11 @@ class Mom(MomMixin, Fms):
 
             # Reference mask table
             assert ('layout' in input_nml['ocean_model_nml'])
+
+            if 'layout' not in input_nml['ocean_model_nml']:
+                raise errors.PayuConfigError(
+                    "TODO"
+                )
             nx, ny = input_nml['ocean_model_nml'].get('layout')
             n_masked_cpus = nx * ny - self.config.get('ncpus')
 
