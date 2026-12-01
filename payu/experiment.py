@@ -232,7 +232,7 @@ class Experiment(object):
         self.model_name = self.config.get('model')
 
         if not self.model_name:
-            raise errors.PayuConfigError("No model specified in config.yaml \
+            raise errors.PayuConfigError(f"No model specified in {self.config_path} \
                                           (missing 'model' field)")
 
         model_fields = ['model', 'exe', 'input', 'ncpus', 'npernode', 'build',
