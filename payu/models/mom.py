@@ -75,8 +75,6 @@ class Mom(MomMixin, Fms):
                 os.remove(mask_path)
 
             # Reference mask table
-            assert ('layout' in input_nml['ocean_model_nml'])
-
             if 'layout' not in input_nml['ocean_model_nml']:
                 raise errors.PayuConfigError(
                     "TODO"
