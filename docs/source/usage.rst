@@ -604,7 +604,9 @@ Restart metadata
 
 Payu writes ``restart_metadata.yaml`` to each archived restart directory to record run provenance.
 
-For ACCESS-OM3 and standalone MOM6 experiments, see :ref:`mom6-restart-metadata`.
+For ACCESS-OM3 and standalone MOM6 experiments, payu also records
+additional information about the MOM6 restart decomposition.
+See :ref:`mom6-restart-metadata` for details.
 
 .. _schema: https://github.com/ACCESS-NRI/schema/blob/main/experiment_asset.json
 
