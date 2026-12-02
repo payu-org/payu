@@ -170,7 +170,8 @@ def set_env_vars(init_run=None, n_runs=None, lab_path=None, dir_path=None,
 
     if n_runs:
         n_runs = int(n_runs)
-        assert n_runs > 0
+        if n_runs <= 0:
+            raise errors.PayuRuntimeError("Number of successive runs must be greater than 0.")
         payu_env_vars['PAYU_N_RUNS'] = n_runs
 
     # Import explicit project paths

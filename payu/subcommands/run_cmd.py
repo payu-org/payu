@@ -112,7 +112,12 @@ def runcmd(model_type, config_path, init_run, n_runs, lab_path,
     n_cpus = n_cpus_request
     n_cpus_per_node = pbs_config.get('npernode', max_cpus_per_node)
 
-    assert n_cpus_per_node <= max_cpus_per_node
+    if n_cpus_per_node > max_cpus_per_node:
+        raise errors.PayuConfigError(
+            f"Requested 'npernode' ({n_cpus_per_node}) exceeds the maximum "
+            f"number of CPUs per node ({max_cpus_per_node}). "
+            f"Please reduce 'npernode' in config.yaml"
+        )
 
     node_misalignment = n_cpus % max_cpus_per_node != 0
     node_increase = n_cpus_per_node < max_cpus_per_node

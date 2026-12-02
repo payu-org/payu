@@ -9,6 +9,7 @@
 import re
 import sys
 
+from payu import errors
 
 class Namcouple:
     """
@@ -29,7 +30,12 @@ class Namcouple:
 
         m = re.search(r"^[ \t]*\$RUNTIME.*?^[ \t]*(\d+)", self.str,
                       re.MULTILINE | re.DOTALL)
-        assert m is not None
+
+        if m is None:
+            raise errors.PayuConfigError(
+                f"Could not find a $RUNTIME entry in {self.filename}. \n"
+                "Please check that the file has a '$RUNTIME' entry followed by a number."
+            )
         self.str = self.str[:m.start(1)] + str(runtime) + self.str[m.end(1):]
 
     def substitute_timestep(self, regex, timestep):
