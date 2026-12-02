@@ -457,6 +457,9 @@ class Model(object):
             'these sub-models to determine restart dates.'
         )
 
+    def check_restart_compatibility(self):
+        """Check the selected restart before launching the model, if supported."""
+
     def get_restart_metadata(self):
         """
         Return model-specific metadata for the archived restart.

@@ -20,7 +20,10 @@ from warnings import warn
 from payu.fsops import make_symlink
 from payu.models.model import Model, IntakeMixin
 from payu.models.fms import fms_collate
-from payu.models.mom6 import mom6_add_parameter_files, mom6_save_docs_files, get_mom6_restart_metadata
+from payu.models.mom6 import (
+    check_mom6_restart_compatibility, get_mom6_restart_metadata,
+    mom6_add_parameter_files, mom6_save_docs_files,
+)
 
 NUOPC_CONFIG = "nuopc.runconfig"
 NUOPC_RUNSEQ = "nuopc.runseq"
@@ -426,6 +429,10 @@ class CesmCmeps(IntakeMixin, Model):
             hour, min, sec, 
             calendar  = cf_cal
         )
+
+    def check_restart_compatibility(self):
+        if self.prior_restart_path and self.runconfig.get('ALLCOMP_attributes', 'OCN_model') == 'mom':
+            check_mom6_restart_compatibility(self)
 
     def get_restart_metadata(self):
         """

@@ -11,7 +11,9 @@
 # Standard library
 import os
 import re
+from collections.abc import Mapping
 from pathlib import Path
+from shlex import quote
 from datetime import timedelta
 import cftime
 from collections import deque
@@ -19,6 +21,7 @@ from collections import deque
 # Extensions
 import f90nml
 import shutil
+from ruamel.yaml.error import YAMLError
 from warnings import warn
 from glob import glob
 
@@ -28,9 +31,17 @@ from payu.models.mom_mixin import MomMixin
 from payu.git_utils import GitRepository
 from payu.models.model import IntakeMixin
 from payu.models.fms import get_uncollated_files
+from payu.errors import PayuConfigError
+from payu.metadata import RESTART_METADATA_FILENAME, RESTART_METADATA_YAML
 
 
 MOM6_DOCS = ["MOM_parameter_doc.*","available_diags.*"]
+
+
+def _parameter_filenames(input_nml, namelist):
+    filenames = input_nml.get(namelist, {}).get('parameter_filename', [])
+    return [filenames] if isinstance(filenames, str) else filenames
+
 
 def mom6_add_parameter_files(model):
     """Add parameter files defined in input.nml to model configuration files.
@@ -41,18 +52,14 @@ def mom6_add_parameter_files(model):
     if 'SIS_input_nml' in input_nml:
         input_namelists.append('SIS_input_nml')
 
-    for input in input_namelists:
-        input_namelist = input_nml.get(input, {})
-        filenames = input_namelist.get('parameter_filename', [])
+    for namelist in input_namelists:
+        filenames = _parameter_filenames(input_nml, namelist)
 
         if filenames == []:
             print("payu: warning: MOM6: There are no parameter files "
-                  f"listed under {input} in input.nml")
+                  f"listed under {namelist} in input.nml")
 
-        if isinstance(filenames, str):
-            model.config_files.append(filenames)
-        else:
-            model.config_files.extend(filenames)
+        model.config_files.extend(filenames)
 
 def mom6_save_docs_files(model):
     """Add docs files created as MOM output back to the control directory"""
@@ -150,6 +157,9 @@ class Mom6(IntakeMixin, MomMixin, Fms):
         """
         return get_mom6_restart_metadata(self)
 
+    def check_restart_compatibility(self):
+        check_mom6_restart_compatibility(self)
+
     def read_start_date(self, input_path, calendar):
         """Read the start date from input.nml."""
         input_nml = f90nml.read(input_path)
@@ -220,3 +230,115 @@ def get_mom6_restart_metadata(model):
             "representation": "tiled" if get_uncollated_files(model.restart_path) else "collated",
         }
     }
+
+
+def _configured_mom6_layouts(control_path):
+    """Read explicit layout parameters, leaving unresolved cases to MOM6."""
+    control_path = Path(control_path)
+    input_nml = f90nml.read(control_path / 'input.nml')
+    assignments = {name: {} for name in ('LAYOUT', 'IO_LAYOUT', 'AUTO_MASKTABLE')}
+    parameter = re.compile(r'(?:(#override|#define|#undef)\s+)?'
+                           r'(LAYOUT|IO_LAYOUT|AUTO_MASKTABLE)\b\s*(.*)')
+
+    for filename in _parameter_filenames(input_nml, 'MOM_input_nml'):
+        for line in (control_path / filename).read_text().splitlines():
+            line = line.split('!', 1)[0].strip()
+            match = parameter.fullmatch(line)
+            if not match:
+                # Leave conditional input and unhandled parameter directives to MOM6.
+                if line.startswith(('#include', '#if', '#elif', '#else', '#endif')) or (
+                    line.startswith('#') and any(re.search(rf'\b{name}\b', line) for name in assignments)
+                ):
+                    return None
+                continue
+
+            directive, name, value = match.groups()
+            if directive in ('#define', '#undef') and name == 'AUTO_MASKTABLE' and not value:
+                value = 'True' if directive == '#define' else 'False'
+            elif value.startswith('='):
+                value = value[1:].strip()
+            else:
+                return None
+
+            is_override = directive == '#override'
+            if is_override in assignments[name]:
+                return None
+            assignments[name][is_override] = value
+
+    values = {name: options.get(True, options.get(False)) for name, options in assignments.items()}
+    auto_masktable = values['AUTO_MASKTABLE']
+    if auto_masktable is not None and auto_masktable.lower() not in ('false', '.false.', 'f'):
+        return None
+
+    layout, io_layout = values['LAYOUT'], values['IO_LAYOUT']
+    if io_layout is None:
+        io_layout = '1,1'
+    if not all(re.fullmatch(r'\d+\s*,\s*\d+', value or '') for value in (layout, io_layout)):
+        return None
+    layout = [int(value) for value in layout.split(',')]
+    io_layout = [int(value) for value in io_layout.split(',')]
+    if io_layout == [0, 0]:
+        io_layout = layout
+    if not all(layout) or not all(io_layout):
+        return None
+    if any(processors % groups for processors, groups in zip(layout, io_layout)):
+        return None
+    return layout, io_layout
+
+
+def check_mom6_restart_compatibility(model):
+    """Reject a known MOM6 restart I/O layout mismatch before launch."""
+    if not model.prior_restart_path:
+        return
+
+    restart_path = Path(model.prior_restart_path)
+    tile_groups = {Path(tile).stem for tile in get_uncollated_files(restart_path)}
+    if not tile_groups:
+        return
+
+    mixed = sorted(name for name in tile_groups if (restart_path / name).is_file())
+    if mixed:
+        raise PayuConfigError(
+            f"Restart {restart_path} contains both whole files and tiles for: {', '.join(mixed)}. "
+            "Keep one complete representation for each file group before retrying."
+        )
+
+    metadata_path = Path(model.expt.control_path) / model.expt.prior_restart_path / RESTART_METADATA_FILENAME
+    try:
+        metadata = RESTART_METADATA_YAML.load(metadata_path)
+    except (OSError, YAMLError):
+        metadata = None
+    source = metadata.get('mom6_restart') if isinstance(metadata, Mapping) else None
+    if not isinstance(source, Mapping) or source.get('representation') != 'tiled' or not all(
+        isinstance(pair, list) and len(pair) == 2 and all(type(n) is int and n > 0 for n in pair)
+        for pair in (source.get('layout'), source.get('io_layout'))
+    ):
+        warn(f"Cannot confirm MOM6 restart compatibility for {restart_path}: "
+             f"no valid tiled decomposition in {metadata_path}.")
+        return
+
+    try:
+        target = _configured_mom6_layouts(model.control_path)
+    except (OSError, ValueError):
+        target = None
+    if target is None:
+        warn(f"Cannot confirm MOM6 restart compatibility for {restart_path}: "
+             "the target LAYOUT or IO_LAYOUT could not be determined before launch.")
+        return
+
+    layout, io_layout = target
+    if io_layout == source['io_layout']:
+        if layout != source['layout']:
+            warn(f"Cannot confirm MOM6 restart compatibility for {restart_path}: "
+                 f"LAYOUT changes from {source['layout']} to {layout} with the same IO_LAYOUT {io_layout}.")
+        return
+
+    command = f"payu collate -d {quote(str(restart_path))}"
+    raise PayuConfigError(
+        f"Tiled MOM6 restart {restart_path} cannot be used with the configured decomposition. "
+        f"Restart LAYOUT={source['layout']}, IO_LAYOUT={source['io_layout']}. "
+        f"Target LAYOUT={layout}, IO_LAYOUT={io_layout}.\n"
+        f"To collate this restart in place, run `{command}` and wait for it to succeed before retrying. "
+        "For a shared or read-only restart supplied through 'restart:', make a writable copy, "
+        "point 'restart:' at the copy, and run the same command with the copied path."
+    )

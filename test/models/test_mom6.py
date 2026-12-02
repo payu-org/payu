@@ -16,7 +16,8 @@ from test.common import make_random_file, make_inputs, make_exe
 from test.test_git_utils import create_new_repo
 
 from types import SimpleNamespace
-from payu.models.mom6 import Mom6, get_mom6_restart_metadata
+from payu.errors import PayuConfigError
+from payu.models.mom6 import Mom6, check_mom6_restart_compatibility, get_mom6_restart_metadata
 from payu.models.cesm_cmeps import CesmCmeps
 from payu.metadata import RESTART_METADATA_FILENAME, RESTART_METADATA_YAML
 
@@ -482,6 +483,54 @@ def test_get_mom6_restart_metadata_missing_document(tmp_path):
     )
 
     assert get_mom6_restart_metadata(model) == {}
+
+
+@pytest.mark.parametrize(
+    'files,metadata,override,expected',
+    [
+        pytest.param(['MOM.res.nc'], True, '#override IO_LAYOUT = 3,4', None, id='collated'),
+        pytest.param(['MOM.res.nc.0000'], True, '', None, id='matching-tiles'),
+        pytest.param(['MOM.res.nc.0000'], True, '#override IO_LAYOUT = 3,4', 'mismatch', id='same-tile-count'),
+        pytest.param(['MOM.res.nc.0000'], True, '#override IO_LAYOUT = 0,0', 'mismatch', id='io-layout-follows-layout'),
+        pytest.param(['MOM.res.nc.0000'], True, '#define AUTO_MASKTABLE', 'unknown', id='runtime-layout'),
+        pytest.param(['MOM.res.nc.0000'], True, '#override LAYOUT = 48,24', 'unknown', id='same-io-layout'),
+        pytest.param(['MOM.res.nc.0000'], False, '', 'unknown', id='legacy-tiles'),
+        pytest.param(['MOM.res.nc', 'MOM.res.nc.0000'], True, '', 'mixed', id='mixed-representations'),
+    ],
+)
+def test_check_mom6_restart_compatibility(tmp_path, files, metadata, override, expected):
+    restart = tmp_path / 'restart000'
+    restart.mkdir()
+    for name in files:
+        (restart / name).touch()
+    if metadata:
+        RESTART_METADATA_YAML.dump(
+            {'mom6_restart': {'layout': [24, 24], 'io_layout': [4, 3], 'representation': 'tiled'}},
+            restart / RESTART_METADATA_FILENAME,
+        )
+    f90nml.write(
+        {'MOM_input_nml': {'parameter_filename': ['MOM_input', 'MOM_override']}},
+        tmp_path / 'input.nml',
+    )
+    (tmp_path / 'MOM_input').write_text('LAYOUT = 24,24\nIO_LAYOUT = 4,3\n')
+    (tmp_path / 'MOM_override').write_text(override)
+    model = SimpleNamespace(
+        expt=SimpleNamespace(control_path=tmp_path, prior_restart_path=restart),
+        control_path=tmp_path, prior_restart_path=restart,
+    )
+
+    if expected == 'unknown':
+        with pytest.warns(UserWarning, match='Cannot confirm MOM6 restart compatibility'):
+            check_mom6_restart_compatibility(model)
+    elif expected in ('mismatch', 'mixed'):
+        message = 'payu collate -d' if expected == 'mismatch' else 'both whole files and tiles for: MOM.res.nc'
+        with pytest.raises(PayuConfigError, match=message) as error:
+            check_mom6_restart_compatibility(model)
+        if expected == 'mismatch':
+            effective_io = [24, 24] if '0,0' in override else [3, 4]
+            assert f'Target LAYOUT=[24, 24], IO_LAYOUT={effective_io}' in str(error.value)
+    else:
+        check_mom6_restart_compatibility(model)
 
 
 @pytest.mark.parametrize(
