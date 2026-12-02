@@ -76,7 +76,7 @@ class Mom(MomMixin, Fms):
 
             # Reference mask table
             if 'layout' not in input_nml['ocean_model_nml']:
-                raise errors.PayuConfigError(
+                raise errors.PayuRuntimeError(
                     "Missing 'layout' field in the 'ocean_model_nml' group of 'input.nml'"
                     "Add a layout or disable 'mask'."
                 )
