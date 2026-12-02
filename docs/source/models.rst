@@ -504,7 +504,7 @@ successful restart collation, including when you run
 ``payu collate -d archive/restartXXX``. The original processor and I/O layouts
 are preserved.
 
-If the runtime layout information is unavailable, payu omits ``mom6_restart``.
+If ``MOM_parameter_doc.layout`` is missing, or if payu cannot extract either ``LAYOUT`` or ``IO_LAYOUT`` from it, the ``mom6_restart`` entry is not included in ``restart_metadata.yaml``.
 
 
 ACCESS-ESM1.5
