@@ -70,6 +70,12 @@ def runcmd(model_type, config_path, init_run, n_runs, lab_path,
     expt = Experiment(lab, reproduce=reproduce, force=force, is_new_experiment=is_new_experiment, 
                     runlog_off=runlog_off, repeat=repeat)
 
+    current_run = int(init_run) if init_run is not None else expt.counter
+    if current_run != expt.counter:
+        expt.counter = current_run
+        expt.set_output_paths()
+    expt.check_restart_compatibility()
+
     # Set the queue
     # NOTE: Maybe force all jobs on the normal queue
     # Is there a reason to force all jobs onto a specific queue?
@@ -173,7 +179,6 @@ def runcmd(model_type, config_path, init_run, n_runs, lab_path,
         raise errors.PayuRuntimeError(
             'Work path already exists. Please use `payu sweep` or use `payu run -f`.')
 
-    current_run = int(init_run) if init_run is not None else expt.counter
 
     cli.submit_job('payu-run', pbs_config, pbs_vars, expt, 
                    current_run, type='run', 

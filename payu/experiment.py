@@ -510,10 +510,15 @@ class Experiment(object):
                 "required to run this configuration."
             )
 
+    def check_restart_compatibility(self):
+        for model in self.models:
+            model.check_restart_compatibility()
+
     @timeit("payu_setup_duration_seconds")
     def setup(self):
         # Check version
         self.check_payu_version()
+        self.check_restart_compatibility()
 
         # Error out if runlog is enabled and running from subdirectory of git root repository
         if self.runlog.enabled and get_git_repository(self.control_path, catch_error=True) is None:

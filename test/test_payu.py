@@ -1,8 +1,10 @@
 from io import StringIO
 import os
 import copy
+import f90nml
 import payu.branch
 import pytest
+import shutil
 import stat
 import sys
 from unittest.mock import patch, MagicMock
@@ -16,15 +18,77 @@ import payu.laboratory
 import payu.envmod
 
 from .common import tmpdir, cd
-from .common import ctrldir, labdir, workdir, expt_archive_dir
+from .common import ctrldir, labdir, workdir, expt_archive_dir, expt_workdir
 from .common import make_all_files, make_random_file
 from .common import config as config_orig, write_config
 from .common import list_expt_archive_dirs
 from payu.fsops import duplicate_key_warning
 import payu.errors as errors
-from payu.metadata import SKIP_RESTART_PROVENANCE_MSG
+from payu.metadata import RESTART_METADATA_FILENAME, RESTART_METADATA_YAML, SKIP_RESTART_PROVENANCE_MSG
+from payu.subcommands import run_cmd, setup_cmd
 
 config = copy.deepcopy(config_orig)
+
+
+@pytest.fixture
+def incompatible_mom6_restart(setup_test_dir):
+    write_config({**config, 'model': 'mom6', 'input': []})
+    f90nml.write({'MOM_input_nml': {'parameter_filename': 'MOM_input'}}, ctrldir / 'input.nml')
+    (ctrldir / 'MOM_input').write_text('LAYOUT = 24,24\nIO_LAYOUT = 3,4\n')
+
+    restart = expt_archive_dir / 'restart000'
+    restart.mkdir(parents=True)
+    (restart / 'MOM.res.nc.0000').touch()
+    (restart / 'ocean_solo.res').write_text('3\n1900 1 2 0 0 0\n')
+    RESTART_METADATA_YAML.dump(
+        {'mom6_restart': {'layout': [24, 24], 'io_layout': [4, 3], 'representation': 'tiled'}},
+        restart / RESTART_METADATA_FILENAME,
+    )
+    return restart
+
+
+@pytest.mark.parametrize('model,external', [('mom6', False), ('mom6', True), ('access-om3', True)])
+def test_setup_rejects_incompatible_restart_before_creating_work(incompatible_mom6_restart, model, external):
+    restart = incompatible_mom6_restart
+    run_config = {**config, 'model': model, 'input': []}
+    if external:
+        restart = restart.rename(ctrldir / 'branch restart')
+        run_config['restart'] = str(restart)
+    if model == 'access-om3':
+        shutil.copyfile('test/resources/nuopc.runconfig', ctrldir / 'nuopc.runconfig')
+        (restart / 'rpointer.cpl').write_text('access-om3.cpl.r.1900-01-02-00000.nc\n')
+    write_config(run_config)
+
+    with cd(ctrldir), pytest.raises(errors.PayuConfigError, match='payu collate -d') as error:
+        setup_cmd.runcmd(model_type=None, config_path=None, lab_path=str(labdir))
+
+    assert str(restart) in str(error.value)
+    assert not expt_workdir.exists()
+    assert (restart / 'MOM.res.nc.0000').is_file()
+
+
+def test_run_checks_restart_selected_by_initial_run(incompatible_mom6_restart, monkeypatch):
+    # An ordinary submission would continue from the newer and compatible restart.
+    latest_restart = expt_archive_dir / 'restart001'
+    latest_restart.mkdir()
+    (latest_restart / 'MOM.res.nc').touch()
+    (latest_restart / 'ocean_solo.res').write_text('3\n1900 1 3 0 0 0\n')
+
+    submit = MagicMock()
+    monkeypatch.setattr(run_cmd.cli, 'submit_job', submit)
+    monkeypatch.setattr(run_cmd.PBS, 'get_queue_node_shape', lambda queue: (48, 192))
+    monkeypatch.setattr(run_cmd.PBS, 'validate_walltime_with_queue_limits', MagicMock())
+    monkeypatch.setattr(run_cmd.PBS, 'validate_memory_with_queue_limits', MagicMock())
+    options = dict(model_type=None, config_path=None, lab_path=str(labdir), n_runs=1)
+
+    with cd(ctrldir):
+        with pytest.raises(errors.PayuConfigError, match='payu collate -d .*restart000'):
+            run_cmd.runcmd(init_run=1, **options)
+        submit.assert_not_called()
+
+        run_cmd.runcmd(init_run=None, **options)
+        submit.assert_called_once()
+
 
 def make_config_files():
     """

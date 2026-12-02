@@ -506,6 +506,12 @@ are preserved.
 
 If ``MOM_parameter_doc.layout`` is missing, or if payu cannot extract either ``LAYOUT`` or ``IO_LAYOUT`` from it, the ``mom6_restart`` entry is not included in ``restart_metadata.yaml``.
 
+``payu setup`` and ``payu run`` check the selected MOM6 restart before creating
+the work directory or submitting a model job. If the restart is tiled and the
+effective I/O layout differs from the configured one, payu prints the
+``payu collate -d`` command for that restart. When the metadata or effective
+target layout cannot be determined, payu warns and continues with normal setup.
+
 
 ACCESS-ESM1.5
 ==============
