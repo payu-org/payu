@@ -361,7 +361,7 @@ def um_time_to_time(d):
     """
 
     if d[0] != 0 or d[1] != 0 or d[3] != 0 or d[4] != 0 or d[5] != 0:
-        raise errors.PayuConfigError(
+        raise errors.PayuRuntimeError(
             "Unsupported UM run length {d}: only whole days are supported."
         )
 

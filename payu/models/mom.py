@@ -78,7 +78,7 @@ class Mom(MomMixin, Fms):
             if 'layout' not in input_nml['ocean_model_nml']:
                 raise errors.PayuRuntimeError(
                     "Missing 'layout' field in the 'ocean_model_nml' group of 'input.nml'"
-                    "Add a layout or disable 'mask'."
+                    "Please add a 'layout' field or disable 'mask' in config."
                 )
             nx, ny = input_nml['ocean_model_nml'].get('layout')
             n_masked_cpus = nx * ny - self.config.get('ncpus')

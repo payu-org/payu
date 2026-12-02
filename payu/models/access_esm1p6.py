@@ -246,8 +246,8 @@ class AccessEsm1p6(IntakeMixin, Model):
 
                     if m is None:
                         raise errors.PayuRuntimeError(
-                            f"Could not find a $RUNTIME entry in {namcouple}."
-                            "Check the namcouple file has a '$RUNTIME' line followed by a number."
+                            f"Could not find a $RUNTIME entry in {namcouple}.\n"
+                            "Please check that the file has a '$RUNTIME' entry followed by a number."
                         )
                     s = s[:m.start(1)] + str(run_runtime) + s[m.end(1):]
 

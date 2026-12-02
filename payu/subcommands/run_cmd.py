@@ -116,7 +116,7 @@ def runcmd(model_type, config_path, init_run, n_runs, lab_path,
         raise errors.PayuConfigError(
             f"Requested 'npernode' ({n_cpus_per_node}) exceeds the maximum "
             f"number of CPUs per node ({max_cpus_per_node}). "
-            f"Reduce 'npernode' in config.yaml"
+            f"Please reduce 'npernode' in config.yaml"
         )
 
     node_misalignment = n_cpus % max_cpus_per_node != 0
