@@ -11,10 +11,6 @@ import subprocess
 import shutil
 import payu.errors as errors
 
-# Python 2.6 subprocess.check_output support
-if not hasattr(subprocess, 'check_output'):
-    from backports import check_output
-    subprocess.check_output = check_output
 
 DEFAULT_BASEPATH = '/opt/Modules'
 DEFAULT_VERSION = 'v4.3.0'
@@ -36,91 +32,25 @@ commands, e.g.:
 """
 
 MPI_NOT_FOUND_HELP = """'mpirun' command not found in PATH.
-Since payu 1.4.1, payu no longer automatically loads OpenMPI.
+Since payu 1.5.0, payu no longer automatically loads OpenMPI.
 Please add the appropriate OpenMPI module to your config, for example:
   modules:
     load:
       - openmpi/<version>
  You can use `module avail openmpi` to check available versions."""
 
-def setup(basepath=DEFAULT_BASEPATH, verbose=True):
-    """Set the environment modules used by the Environment Module system."""
+def _quote_all(items):
+    return " ".join(shlex.quote(i) for i in items)
 
-    module_version = os.environ.get('MODULE_VERSION', DEFAULT_VERSION)
+def module_available():
+    """Check whether the `module` command is available in a login shell."""
+    result = subprocess.run(
+        ['/bin/bash', '-l', '-c', 'type', 'module'],
+        text=True,
+        check=True
+    )
 
-    moduleshome = os.environ.get('MODULESHOME', None)
-
-    if moduleshome is None:
-        moduleshome = os.path.join(basepath, module_version)
-
-    # Abort if MODULESHOME does not exist
-    if not os.path.isdir(moduleshome):
-        print('payu: warning: MODULESHOME does not exist; disabling '
-              'environment modules.')
-        try:
-            del(os.environ['MODULESHOME'])
-        except KeyError:
-            pass
-        return
-    else:
-        if verbose:
-            print('payu: Found modules in {}'.format(moduleshome))
-
-    os.environ['MODULE_VERSION'] = module_version
-    os.environ['MODULE_VERSION_STACK'] = module_version
-    os.environ['MODULESHOME'] = moduleshome
-
-    if 'MODULEPATH' not in os.environ:
-        module_initpath = os.path.join(moduleshome, 'init', '.modulespath')
-        with open(module_initpath) as initpaths:
-            modpaths = [
-                line.partition('#')[0].strip()
-                for line in initpaths.readlines() if not line.startswith('#')
-            ]
-
-        os.environ['MODULEPATH'] = ':'.join(modpaths)
-
-    os.environ['LOADEDMODULES'] = os.environ.get('LOADEDMODULES', '')
-
-    # Environment modules with certain characters will cause corruption
-    # when MPI jobs get launched on other nodes (possibly a PBS issue).
-    #
-    # Bash processes obscure the issue at NCI, since it occurs in an
-    # environment module function, and bash moves those to the end of
-    # the environment variable list.
-    #
-    # NCI's mpirun wrapper is a bash script, and therefore "fixes" by doing
-    # the shuffle and limiting the damage to other bash functions, but some
-    # wrappers (e.g. OpenMPI 2.1.x) may not be present.  So we manually patch
-    # the problematic variable here.  But a more general solution would be nice
-    # someday.
-
-    if 'BASH_FUNC_module()' in os.environ:
-        bash_func_module = os.environ['BASH_FUNC_module()']
-        os.environ['BASH_FUNC_module()'] = bash_func_module.replace('\n', ';')
-
-def check_moduleshome_exist(command):
-    """Check if MODULESHOME exists in os.environ."""
-    if 'MODULESHOME' not in os.environ:
-        print('payu: warning: No Environment Modules found; skipping {0} call.'
-                ''.format(command))
-        return False
-    return True
-
-def module(command, *args):
-    """Run the modulecmd tool and use its Python-formatted output to set the
-    environment variables."""
-
-    if not check_moduleshome_exist(command):
-        return
-
-    modulecmd = ('{0}/bin/modulecmd'.format(os.environ['MODULESHOME']))
-
-    cmd = '{0} python {1} {2}'.format(modulecmd, command, ' '.join(args))
-
-    envs, _ = subprocess.Popen(shlex.split(cmd),
-                               stdout=subprocess.PIPE).communicate()
-    exec(envs)
+    return result.returncode == 0
 
 
 def check_for_mpirun(user_added_paths):
@@ -137,15 +67,6 @@ def check_for_mpirun(user_added_paths):
 
     print(f'payu: Found mpirun executable at {mpi_path}.')
 
-def cmd_to_load_module(modulepaths=None, module=None):
-    """Return a string of commands required to load a module from the specified paths.
-    If no modulepaths or module is specified, the command will only purge all modules."""
-    cmds = ["module purge"]
-    if modulepaths:
-        cmds.append("module use " + " ".join(shlex.quote(p) for p in modulepaths))
-    if module:
-        cmds.append(f"module load {shlex.quote(module)}")
-    return ' && '.join(cmds)
 
 def get_modules_and_paths(cmd):
     """Run cmd in a shell subprocess and return (loaded modules, PATH entries) afterwards."""
@@ -160,47 +81,53 @@ def get_modules_and_paths(cmd):
 
     return set(modules_str.strip().split(os.pathsep)) if modules_str else set(), set(path_str.strip().split(os.pathsep))
 
+
 def modules_and_paths_added_by_user_module(user_modulepaths, user_module):
     """Get what paths and modules are added to the environment if a user module is loaded.
     Both are compared against a baseline environment after a module purge."""
     # Generate the command to purge and load the module
-    purge_cmd = cmd_to_load_module()
-    load_cmd = cmd_to_load_module(modulepaths=user_modulepaths, module=user_module)
+    load_cmd = ["module purge"]
+    if user_modulepaths:
+        load_cmd.append("module use " + _quote_all(user_modulepaths))
+    if user_module:
+        load_cmd.append(f"module load {_quote_all([user_module])}")
 
     # Compare the PATH
-    modules_before, path_before = get_modules_and_paths(purge_cmd)
-    modules_after, path_after = get_modules_and_paths(load_cmd)
+    modules_before, path_before = get_modules_and_paths("module purge")
+    modules_after, path_after = get_modules_and_paths(' && '.join(load_cmd))
 
     return modules_after - modules_before, path_after - path_before
 
+
+def _check_modulepaths_exist(modulepaths):
+    for modulepath in modulepaths:
+        if not os.path.isdir(modulepath):
+            raise errors.PayuConfigError(
+                f"Module directory is not found: {modulepath}"
+                "\n Check paths listed under `modules: use:` in config.yaml")
+
+        
 def check_user_modulepaths(user_modules, user_modulepaths):
     """ Check user-defined modules and filepaths.
     Return (paths, modules) that loading the user modules would add to the
     environment, worked out in subshells without loading them in this process.
     Returns two empty sets if Environment Modules isn't available."""
-    if 'MODULESHOME' not in os.environ:
+    # Check user-defined module paths exist
+    _check_modulepaths_exist(user_modulepaths)
+
+    if not module_available():
         print(
             'payu: warning: No Environment Modules found; ' +
             'skipping running module use/load commands for any module ' +
             'directories/modulefiles defined in config.yaml')
         return set(), set()
-        
-    # Check user-defined module paths exist
-    for modulepath in user_modulepaths:
-        if not os.path.isdir(modulepath):
-            raise ValueError(
-                f"Module directory is not found: {modulepath}" +
-                "\n Check paths listed under `modules: use:` in config.yaml")
 
     for modulefile in user_modules:
-        # Skip checking the auto-added 'openmpi' modulefile
-        if modulefile == 'openmpi':
-            continue
-        # Check modulefile exists and is unique or has an exact match
-        # Pass modulepaths so the check uses the correct search paths
+        # Check modulefile exists and is unique or has an exact match.
         check_modulefile(modulefile, modulepaths=user_modulepaths)
 
-    # Get what is added to PATH if user modules are loaded, without actually loading them
+    # Compare the environment with all user modules loaded together against
+    # a baseline after a module purge, each worked out in a single subshell
     added_paths = set()
     added_modules = set()
     for module in user_modules:
@@ -267,17 +194,12 @@ def run_module_cmd(subcommand, *args, modulepaths=None):
     subprocess.CompletedProcess
         The result of running the module command
     """
-    modulecmd = f"{os.environ['MODULESHOME']}/bin/modulecmd bash"
-    
     # Build the full bash command
     bash_commands = []
     
     if modulepaths:
-        # Properly evaluate the module use command output before running the main command
-        paths = " ".join(shlex.quote(p) for p in modulepaths)
-        bash_commands.append(f'eval "$({modulecmd} use {paths})"')
-    
-    bash_commands.append(f"{modulecmd} {subcommand} {' '.join(args)}")
+        bash_commands.append(f"module use {_quote_all(modulepaths)}")
+        bash_commands.append(f"module {subcommand} {_quote_all(args)}")
     
     # Run in bash shell to properly evaluate module commands
     return subprocess.run(

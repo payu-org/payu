@@ -496,9 +496,6 @@ class PBS(Scheduler):
         # Check if user has access to all storages paths, and raise error if not
         check_storage_access(storages, user_groups)
 
-        # Set up environment modules here for PBS.
-        envmod.setup()
-
         # Pop PAYU_JOB_SCRIPT_TEMPLATE from pbs_vars if user has set it
         job_script_template = pbs_vars.get('PAYU_JOB_SCRIPT_TEMPLATE', SCRIPT_TEMPLATE)  
 
@@ -598,10 +595,6 @@ def get_job_info_json(
     If all attempts time out, return None. 
     Invalid JSON and subprocess errors are not retried and are raised after a warning.
     """
-    # Ensure pbs module is loaded to get qstat in PATH
-    envmod.setup(verbose=False)
-    envmod.module('load', 'pbs')
-
     cmd = ["qstat", "-xf", "-F", "json"]
     if job_id:
         cmd.append(job_id)
