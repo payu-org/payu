@@ -13,6 +13,7 @@ import payu.subcommands.args as args
 from payu.fsops import read_config
 from payu.telemetry import record_run
 import payu.errors as errors
+from payu.branch import check_script_template_tracked
 
 title = 'sync'
 parameters = {'description': 'Sync model output to a remote directory'}
@@ -83,6 +84,10 @@ def runcmd(model_type=None, config_path=None, init_run=None, lab_path=None, dir_
     # Initialise experiment to determine archive path and run number (which is needed to write job file)
     lab = Laboratory(model_type, config_path, lab_path)
     expt = Experiment(lab)
+
+    # Check whether the custom script template is tracked by Git
+    if script_template:
+        check_script_template_tracked(Path(script_template), expt.config_path)
 
     # Submit PBS job with expt = None so no job file is written
     job_id = cli.submit_job('payu-sync', pbs_config, pbs_vars, expt=expt, 

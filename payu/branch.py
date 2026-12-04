@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Optional
 import shutil
 import urllib
+import logging
 
 from ruamel.yaml import YAML, CommentedMap, constructor
 import git
@@ -20,9 +21,13 @@ import git
 from payu.fsops import read_config, DEFAULT_CONFIG_FNAME, list_sorted_archive_dirs
 from payu.laboratory import Laboratory
 from payu.experiment import Experiment
-from payu.metadata import Metadata, UUID_FIELD, METADATA_FILENAME
+from payu.metadata import UUID_FIELD, METADATA_FILENAME
 from payu.git_utils import GitRepository, git_clone
 import payu.errors as errors
+
+
+# Setup logger
+logger = logging.getLogger(__name__)
 
 LAB_WRITE_ACCESS_ERROR = """
 Failed to initialise laboratory directories. Skipping creating metadata,
@@ -502,3 +507,19 @@ def list_branches(config_path: Optional[Path] = None,
         if branch != current_branch:
             print(f"{label}: {branch_name}")
             print_branch_metadata(branch, verbose)
+
+
+def check_script_template_tracked(script_template: Path, config_path: Path) -> None:
+    """Print a message to the user about the script template being used.
+    Print recommend tracking message if the script template is not tracked by Git.
+
+    Parameters:
+        script_template: Path
+            Path to the script template being used
+    """
+    logger.info(f"Using custom job script template: {script_template}.")
+
+    control_path = get_control_path(config_path)
+    git_repo = GitRepository(control_path)
+    if not git_repo.is_tracked(script_template):
+        logger.info(f"Payu recommends adding the custom template to git history using `git add {script_template}`.")
