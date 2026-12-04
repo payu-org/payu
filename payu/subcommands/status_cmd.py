@@ -15,6 +15,8 @@ from payu.status import (
     update_all_job_files,
     collect_expt_paths,
     display_expt_paths,
+    filter_failed_jobs,
+    display_failed_jobs,
 )
 
 title = 'status'
@@ -22,11 +24,13 @@ parameters = {'description': 'Display payu run information'}
 
 arguments = [
     args.laboratory, args.config, args.json_output, args.update_jobs,
-    args.all_runs, args.run_number, args.show_expt_paths
+    args.all_runs, args.run_number, args.show_expt_paths,
+    args.show_failed, args.filter_types
 ]
 
 def runcmd(lab_path, config_path, json_output,
-           update_jobs, all_runs, run_number, show_expt_paths=False):
+           update_jobs, all_runs, run_number, show_expt_paths=False,
+           show_failed=False, filter_types=None):
 
     # Suppress output to os.devnull
     with open(os.devnull, 'w') as devnull, redirect_stdout(devnull):
@@ -71,8 +75,13 @@ def runcmd(lab_path, config_path, json_output,
             expt=expt
         )
 
+    if show_failed:
+        data = filter_failed_jobs(data, filter_types)
+
     if json_output:
         print(json.dumps(data, indent=4))
+    elif show_failed:
+        display_failed_jobs(data, control_path)
     else:
         display_job_info(data, archive_path)
 

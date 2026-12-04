@@ -17,8 +17,16 @@ from payu.telemetry import (
     update_job_file,
     remove_job_file
 )
+from payu.fsops import resolve_file_path_with_symlink
 
 logger = logging.getLogger(__name__)
+
+LINE_WIDTH = 40
+
+RERUN_HELP = (
+    "To see the commands for rerunning failed jobs, use:\n"
+    "    payu status --rerun-commands"
+)
 
 def find_file_match(pattern: str, path: Path) -> Optional[Path]:
     """Find a file matching the pattern in the given path"""
@@ -377,14 +385,13 @@ def display_job_info(data: dict[str, Any], archive_path: Path) -> None:
     """
     Display the job information in a human-readable way
     """
-    line_width = 40
     runs = data.get("runs", {})
     if not runs:
         print("No run information available.")
         return    
 
     for run_number, jobs in runs.items():
-        print("=" * line_width)
+        print("=" * LINE_WIDTH)
         print(f"Run: {run_number}")
 
         # Loop through the job types (run and collate) for the current run
@@ -413,15 +420,14 @@ def display_job_info(data: dict[str, Any], archive_path: Path) -> None:
                 print_line("Exit Status", "exit_status", job_info, is_status=True)
                 display_log_job_files(job_info)
 
-    print("=" * line_width)
+    print("=" * LINE_WIDTH)
 
     # Display the number of remaining runs to be submitted
-    display_remaining_runs(archive_path, runs, line_width)
+    display_remaining_runs(archive_path, runs)
 
 
 def display_remaining_runs(archive_path: Path, 
-                        runs: dict[int, dict[str, list]],
-                        line_width: int) -> None:
+                        runs: dict[int, dict[str, list]]) -> None:
     """
     Display the number of remaining runs to be submitted.
     This is determined by checking the payu_n_runs value in the latest run job file.
@@ -446,7 +452,7 @@ def display_remaining_runs(archive_path: Path,
             
             if remaining_run_ct > 0:
                 print(f"Remaining runs to be submitted: {remaining_run_ct}")
-                print("=" * line_width)
+                print("=" * LINE_WIDTH)
 
 
 def collect_expt_paths(expt):
@@ -475,8 +481,7 @@ def display_expt_paths(expt_paths):
         print("No experiment paths available.")
         return
 
-    line_width = 40
-    print("=" * line_width)
+    print("=" * LINE_WIDTH)
     print("Experiment Paths:")
     print_line("Experiment UUID", "experiment_uuid", expt_paths)
     print_line("Experiment Name", "experiment_name", expt_paths)
@@ -485,7 +490,7 @@ def display_expt_paths(expt_paths):
     print_line("Work Directory", "work_path", expt_paths, description = "Temporary directory for experiment runs")
     print_line("Archive Directory", "archive_path", expt_paths, description = "Where all experiment outputs are stored")
     print_line("Sync Destination", "sync_path", expt_paths, description = "Remote directory to sync outputs to")
-    print("=" * line_width)
+    print("=" * LINE_WIDTH)
 
 
 def parse_exit_status_from_logs(stdout):
@@ -556,3 +561,65 @@ def update_postscript_job_file(data, scheduler, job_file, stdout, stderr):
         update_job_file(job_file, data)
         
     return data
+
+
+def filter_failed_jobs(data: dict[str, Any], filter_types: list[str] | None = None) -> dict[str, Any]:
+    """
+    Filter the job information to only include the failed jobs. 
+    If a job type is specified, filter by that type. Otherwise, include all job types.
+    """
+    runs = data.get("runs", {})
+    if not runs:
+        return data  # No runs to filter
+
+    # If no job_types specified, default to show all job types
+    if filter_types is None:
+        filter_types = ["run", "collate", "postscript", "sync"]
+
+    filtered_runs = {}
+
+    for run_number, jobs in runs.items():
+        for job_type, job_list in jobs.items():
+            if job_type not in filter_types:
+                continue
+            for job_info in job_list:
+                if job_info.get("exit_status", 0) != 0:
+                    filtered_runs.setdefault(run_number, {}).setdefault(job_type, []).append(job_info)
+
+    data["runs"] = filtered_runs
+    return data
+
+
+def display_failed_jobs(data: dict[str, Any], control_path: Path) -> None:
+    """Display a table of failed jobs and their error log paths, after resolving to the archive symlink."""
+
+    runs = data.get("runs", {})
+    if not runs:
+        print("No failed jobs found.")
+        return
+
+    separator = "=" * LINE_WIDTH
+    run_num_width = 5
+    type_width = 12
+    
+    print(separator)
+    print(f"{'Run':<{run_num_width}} | {'Job type':<{type_width}} | {'Error log'}")
+
+    for run_number, jobs in runs.items():
+        print("-" * LINE_WIDTH)
+
+        for job_type, job_list in jobs.items():
+            for job_info in job_list:
+                # shorten the log path if symlink is related
+                stdout_file = job_info.get("stdout_file")
+                log_path = resolve_file_path_with_symlink(Path(stdout_file), control_path)
+
+                print(
+                    f"{str(run_number):<{run_num_width}} | "
+                    f"{job_type.capitalize():<{type_width}} | "
+                    f"{log_path}"
+                )   
+
+    print(separator)
+    print(RERUN_HELP)
+
