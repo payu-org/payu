@@ -64,7 +64,7 @@ def runcmd(model_type, config_path, init_run, n_runs, lab_path):
     pbs_config['qsub_flags'] = ' '.join(qsub_flags)
 
     # Submit PBS job with expt = None so no job file is written
-    cli.submit_job('payu-profile', pbs_config, pbs_vars)
+    cli.submit_job('payu-profile', pbs_config, pbs_vars, job_type='profile')
 
 
 def runscript(**run_args):

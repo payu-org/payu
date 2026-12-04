@@ -22,8 +22,8 @@ from tenacity import retry, stop_after_attempt, retry_if_exception_type
 from datetime import datetime, timedelta
 from filelock import SoftFileLease, Timeout
 import hpcpy
+import hpcpy.templates as ht
 
-import payu.envmod as envmod
 from payu.fsops import check_exe_path, atomic_write_file
 from payu.manifest import Manifest
 from payu.schedulers.scheduler import Scheduler
@@ -33,9 +33,9 @@ PBSNODE_TIMEOUT = 60
 LOCK_TIMEOUT = 5
 LOCK_LIFETIME = 8
 
-ureg = UnitRegistry()
+SCRIPT_TEMPLATE = ht.PAYU_SIMPLE # pylint: disable=no-member
 
-client = hpcpy.client.pbs.PBSClient()
+ureg = UnitRegistry()
 
 def get_pbsnodes_cache_path() -> Path:
     """Get the path of pbsnodes.json cache file, 
@@ -357,11 +357,28 @@ class PBS(Scheduler):
             )
 
     def submit(self, pbs_script, pbs_config, pbs_vars=None, python_exe=None, 
-               dry_run=False, depends_on=None, postscript=False):
+               dry_run=False, depends_on=None, postscript=False,
+               archive_path=None, current_run=None, job_type=None):
         """Prepare a correct PBS command string"""
         # Initialisation
         if pbs_vars is None:
             pbs_vars = {}
+
+        # Configure where rendered job script is written to,
+        # Use the archive path if exists, otherwise use home directory
+        if archive_path is not None:
+            job_script_dir = Path(archive_path) / "job_scripts"
+        else:
+            job_script_dir = Path.home() / ".job_scripts"
+            warnings.warn(
+                f"Archive path is not set, using default job script directory: {job_script_dir}."
+            )
+
+        if current_run is not None:
+            job_script_dir = job_script_dir / f"{current_run}" / f"{job_type}"
+
+        # Initialise the PBSClient object
+        client = hpcpy.client.pbs.PBSClient(job_script_dir = job_script_dir)
 
         if postscript:
             # Directly submit the postscript, no configuring the environment variables
@@ -433,7 +450,7 @@ class PBS(Scheduler):
         if pbs_flags_extend:
             pbs_flags.append(pbs_flags_extend)
 
-        payu_path = pbs_vars.get('PAYU_PATH', os.path.dirname(sys.argv[0]))
+        payu_path = pbs_vars.pop('PAYU_PATH', os.path.dirname(sys.argv[0]))
         pbs_script = check_exe_path(payu_path, pbs_script)
         ctrl_path = pbs_config.get('control_path')
 
@@ -478,17 +495,25 @@ class PBS(Scheduler):
         # Check if user has access to all storages paths, and raise error if not
         check_storage_access(storages, user_groups)
 
-        # Set up environment modules here for PBS.
-        envmod.setup()
+        # Read PAYU_JOB_SCRIPT_TEMPLATE from pbs_vars if is provided by user
+        job_script_template = pbs_vars.get('PAYU_JOB_SCRIPT_TEMPLATE', SCRIPT_TEMPLATE)  
 
         # Submit with HPCpy PBSClient
-        job_or_cmd = client.submit(job_script = f"-- {python_exe} {pbs_script}",
+        job_or_cmd = client.submit(
                       directives = pbs_flags,
                       dry_run = dry_run,
                       queue = pbs_config.get('queue', 'normal'),
                       storage = list(storages) if storages else None,
                       variables = pbs_vars,
                       depends_on = depends_on,
+                      # Override the job script template if specified in environment variable
+                      job_script = job_script_template,
+                      render = True,
+                      python_exe = python_exe,
+                      executable = pbs_script,
+                      module_purge = True,
+                      module_use = module_use_paths,
+                      modules = ['pbs'] + (module_names if module_names else []),
                       )
 
         return job_or_cmd
@@ -569,10 +594,6 @@ def get_job_info_json(
     If all attempts time out, return None. 
     Invalid JSON and subprocess errors are not retried and are raised after a warning.
     """
-    # Ensure pbs module is loaded to get qstat in PATH
-    envmod.setup(verbose=False)
-    envmod.module('load', 'pbs')
-
     cmd = ["qstat", "-xf", "-F", "json"]
     if job_id:
         cmd.append(job_id)

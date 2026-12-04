@@ -14,6 +14,8 @@ import payu.errors as errors
 verbose = True
 ORIGINAL_WARNING = warnings.formatwarning
 
+USER_TEMPLATE = "/path/to/my_template.sh"
+
 def test_parse_no_args(monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["payu"])
 
@@ -74,6 +76,7 @@ def test_parse_setup(parser):
     assert args.pop('force') is False
     assert args.pop('metadata_off') is False
     assert args.pop('is_new_experiment') is False
+    assert args.pop('mpi_check') is True
 
     assert len(args) == 0
 
@@ -86,6 +89,7 @@ def test_parse_setup(parser):
                     "--force "
                     "--reproduce "
                     "--metadata-off "
+                    "--mpicheck-off "
                     "--new-uuid"
                 )
 
@@ -100,7 +104,7 @@ def test_parse_setup(parser):
     assert args.pop('force') is True
     assert args.pop('metadata_off') is True
     assert args.pop('is_new_experiment') is True
-
+    assert args.pop('mpi_check') is False
     assert len(args) == 0
 
     # Test short options
@@ -123,6 +127,7 @@ def test_parse_setup(parser):
     assert args.pop('force') is True
     assert args.pop('metadata_off') is True
     assert args.pop('is_new_experiment') is False
+    assert args.pop('mpi_check') is True
 
     assert len(args) == 0
 
@@ -147,6 +152,8 @@ def test_parse_run(parser):
     assert args.pop('dry_run') is False
     assert args.pop('runlog_off') is False
     assert args.pop('repeat') is False
+    assert args.pop('script_template') is None
+    assert args.pop('mpi_check') is True
 
     assert len(args) == 0
 
@@ -165,6 +172,8 @@ def test_parse_run(parser):
             "--dry-run "
             "--runlog-off "
             "--repeat "
+            f"--script-template {USER_TEMPLATE} "
+            "--mpicheck-off"
             )
 
     run_cmd, args = parse_args(parser, long_cmd)
@@ -183,7 +192,8 @@ def test_parse_run(parser):
     assert args.pop('dry_run') is True
     assert args.pop('runlog_off') is True
     assert args.pop('repeat') is True
-
+    assert args.pop('script_template') == USER_TEMPLATE
+    assert args.pop('mpi_check') is False
     assert len(args) == 0
 
     # Test short options
@@ -197,6 +207,7 @@ def test_parse_run(parser):
                 "-n 999 "
                 "-r "
                 "-F "
+                f"-t {USER_TEMPLATE} "
             )
     run_cmd, args = parse_args(parser, short_cmd)
 
@@ -214,6 +225,8 @@ def test_parse_run(parser):
     assert args.pop('dry_run') is False
     assert args.pop('runlog_off') is False
     assert args.pop('repeat') is False
+    assert args.pop('script_template') == USER_TEMPLATE
+    assert args.pop('mpi_check') is True
 
     assert len(args) == 0
 
@@ -315,6 +328,7 @@ def test_parse_collate(parser):
     assert args.pop('init_run') is None
     assert args.pop('dir_path') is None
     assert args.pop('dry_run') is False
+    assert args.pop('script_template') is None
 
     assert len(args) == 0
 
@@ -327,6 +341,7 @@ def test_parse_collate(parser):
         "--initial 99 "
         "--directory path/to/files "
         "--dry-run "
+        f"--script-template {USER_TEMPLATE} "
     )
 
     run_cmd, args = parse_args(parser, long_cmd)
@@ -339,6 +354,7 @@ def test_parse_collate(parser):
     assert args.pop('init_run') == '99'
     assert args.pop('dir_path') == 'path/to/files'
     assert args.pop('dry_run') is True
+    assert args.pop('script_template')  == USER_TEMPLATE
 
     assert len(args) == 0
 
@@ -361,6 +377,7 @@ def test_parse_collate(parser):
     assert args.pop('init_run') == '99'
     assert args.pop('dir_path') == 'path/to/files'
     assert args.pop('dry_run') is False
+    assert args.pop('script_template') is None
 
     assert len(args) == 0
 
@@ -565,3 +582,28 @@ def test_submit_job_error_msg_from_hpcpy():
             payu.cli.submit_job(config={"scheduler": "pbs"}, script="submit_script.sh")
             assert "Error occurred while submitting a job to scheduler pbs" in str(exc_info.value)
             assert "Error: HPCpy submission failed" in str(exc_info.value)
+
+
+@pytest.mark.parametrize(
+    "cli_value, env_value, expected", 
+    [
+        (None, None, None),
+        (USER_TEMPLATE, None, USER_TEMPLATE),
+        (None, USER_TEMPLATE, USER_TEMPLATE),
+        # CLI > environment variable
+        (USER_TEMPLATE, "/path/to/env_script.sh", USER_TEMPLATE),
+    ]
+)
+def test_set_env_vars_script_template(cli_value, env_value, expected, monkeypatch):
+    """Test that set_env_vars correctly adds the PAYU_JOB_SCRIPT_TEMPLATE to payu_env_vars from CLI input or environment variable."""
+    if env_value is None:
+        monkeypatch.delenv("PAYU_JOB_SCRIPT_TEMPLATE", raising=False)
+    else:
+        monkeypatch.setenv("PAYU_JOB_SCRIPT_TEMPLATE", env_value)
+
+    payu_env_vars = payu.cli.set_env_vars(script_template=cli_value)
+
+    if expected is None:
+        assert "PAYU_JOB_SCRIPT_TEMPLATE" not in payu_env_vars
+    else:
+        assert payu_env_vars["PAYU_JOB_SCRIPT_TEMPLATE"] == expected
