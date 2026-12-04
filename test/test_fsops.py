@@ -2,14 +2,14 @@ import json
 import pytest
 import os
 import shutil
-from unittest.mock import patch
 from pathlib import Path
 
 # import payu packages
 from payu.fsops import atomic_write_file, movetree, list_sorted_archive_dirs, get_size
+from payu.fsops import resolve_file_path_with_symlink
 
 # import some common variables for testing
-from .common import tmpdir, testdir, labdir, archive_dir, make_all_files
+from .common import tmpdir, ctrldir, testdir, labdir, archive_dir, make_all_files
 
 @pytest.fixture
 def write_dir_with_size():
@@ -198,3 +198,34 @@ def test_get_size(setup_test_dir, write_dir_with_size, file_sizes):
     # Assert the calculation gets an expected total size
     expected_size = sum(file_sizes) * 2 / 1024 **3 # Convert bytes to GB
     assert get_size(test_dir) == expected_size
+
+@pytest.mark.parametrize(
+    "with_symlink, expected_path", 
+    [
+        (True, "archive/pbs_logs/double_gyre.o181113888"), 
+        (False, str(archive_dir / "pbs_logs" / "double_gyre.o181113888"))
+    ]
+)
+def test_resolve_file_path_with_symlink(setup_test_dir, with_symlink, expected_path):
+    """Resolve a file path through the archive symlink."""
+    archive_dir.mkdir()
+
+    # create symlink in control path pointing to archive path
+    if with_symlink:
+        (ctrldir / "archive").symlink_to(archive_dir)
+
+    file_path = archive_dir / "pbs_logs" / "double_gyre.o181113888"
+
+    result = resolve_file_path_with_symlink(file_path, ctrldir)
+    assert result == expected_path
+
+
+def test_resolve_file_path_outside_symlink_target(setup_test_dir):
+    """Return the original path if the file is outside the symlink target."""
+    archive_dir.mkdir()
+    (ctrldir / "archive").symlink_to(archive_dir)
+
+    file_path = testdir / "other" / "pbs_logs" / "job.o12345"
+
+    result = resolve_file_path_with_symlink(file_path, ctrldir)
+    assert result == str(file_path)
