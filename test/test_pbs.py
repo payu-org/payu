@@ -641,7 +641,11 @@ def test_validate_memory_with_queue_limits_format(mock_get_queue_node_shape, pbs
 
 
 @patch("payu.cli.submit_job")
-def test_script_template_propagate_to_collate_sync(mock_cli_submit, monkeypatch):
+@patch("payu.subcommands.run_cmd.check_script_template_tracked", return_value=True)
+@patch("payu.subcommands.collate_cmd.check_script_template_tracked", return_value=True)
+@patch("payu.subcommands.sync_cmd.check_script_template_tracked", return_value=True)
+def test_script_template_propagate_to_collate_sync(mock_script_check_sync, mock_script_check_collate, 
+                            mock_script_check_run, mock_cli_submit, monkeypatch):
     """ This is an integrated test for the propagation behaviour of script template 
     from run to collate/sync jobs. """
     job_config = {"project": "x00", "walltime": "1:00:00", "jobname": "test-run"}
@@ -660,6 +664,7 @@ def test_script_template_propagate_to_collate_sync(mock_cli_submit, monkeypatch)
     # Confirm that the cli.submit_job is called with TEMPLATE inside the pbs_vars
     pbs_vars = mock_cli_submit.call_args.args[2]
     assert pbs_vars["PAYU_JOB_SCRIPT_TEMPLATE"] == USER_TEMPLATE
+    assert mock_script_check_run.is_called_once()
 
     # Inside the run job: mock the environment variable
     monkeypatch.setenv("PAYU_JOB_SCRIPT_TEMPLATE",
@@ -679,6 +684,9 @@ def test_script_template_propagate_to_collate_sync(mock_cli_submit, monkeypatch)
         pbs_vars = mock_cli_submit.call_args.args[2]
         assert pbs_vars["PAYU_JOB_SCRIPT_TEMPLATE"] == USER_TEMPLATE
 
+        # Confirm that the check_script_template_tracked is called for collate and sync
+        assert mock_script_check_collate.is_called_once() 
+        assert mock_script_check_sync.is_called_once()
 
 @patch("payu.schedulers.pbs.hpcpy.client.pbs.PBSClient")
 @patch("payu.schedulers.pbs.check_exe_path", side_effect=lambda x, y: y)

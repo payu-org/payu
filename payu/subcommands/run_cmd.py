@@ -16,6 +16,7 @@ from payu.telemetry import record_run
 from payu.schedulers.pbs import PBS
 import payu.errors as errors
 from payu.workflow import Workflow
+from payu.branch import check_script_template_tracked
 
 title = 'run'
 parameters = {'description': 'Run the model experiment'}
@@ -175,6 +176,10 @@ def runcmd(model_type, config_path, init_run, n_runs, lab_path,
     if os.path.exists(expt.work_path) and not expt.force:
         raise errors.PayuRuntimeError(
             'Work path already exists. Please use `payu sweep` or use `payu run -f`.')
+
+    # Check whether the custom script template is tracked by Git
+    if script_template:
+        check_script_template_tracked(Path(script_template), expt.config_path)
 
     current_run = int(init_run) if init_run is not None else expt.counter
     

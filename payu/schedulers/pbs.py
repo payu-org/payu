@@ -24,7 +24,6 @@ from filelock import SoftFileLease, Timeout
 import hpcpy
 import hpcpy.templates as ht
 
-import payu.envmod as envmod
 from payu.fsops import check_exe_path, atomic_write_file
 from payu.manifest import Manifest
 from payu.schedulers.scheduler import Scheduler
@@ -496,7 +495,7 @@ class PBS(Scheduler):
         # Check if user has access to all storages paths, and raise error if not
         check_storage_access(storages, user_groups)
 
-        # Pop PAYU_JOB_SCRIPT_TEMPLATE from pbs_vars if user has set it
+        # Read PAYU_JOB_SCRIPT_TEMPLATE from pbs_vars if is provided by user
         job_script_template = pbs_vars.get('PAYU_JOB_SCRIPT_TEMPLATE', SCRIPT_TEMPLATE)  
 
         # Submit with HPCpy PBSClient

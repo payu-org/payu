@@ -4,7 +4,6 @@
 import argparse
 import os
 from pathlib import Path
-import json
 
 # Local
 from payu import cli
@@ -14,7 +13,7 @@ import payu.subcommands.args as args
 from payu.telemetry import record_run
 from payu.fsops import read_config, str_to_bool
 import payu.errors as errors
-
+from payu.branch import check_script_template_tracked
 from payu.workflow import Workflow
 
 title = 'collate'
@@ -113,6 +112,10 @@ def runcmd(model_type=None, config_path=None, init_run=None,
     # Initialise experiment to determine archive path and run number (which is needed to write job file)
     lab = Laboratory(model_type, config_path, lab_path)
     expt = Experiment(lab)
+
+    # Check whether the custom script template is tracked by Git
+    if script_template:
+        check_script_template_tracked(Path(script_template), expt.config_path)
 
     # Submit the collation job and write queue job file
     job_id = cli.submit_job('payu-collate', pbs_config, pbs_vars, expt=expt, 

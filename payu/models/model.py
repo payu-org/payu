@@ -376,8 +376,6 @@ class Model(object):
 
         if self.expt.config.get('hpctoolkit', False) and self.exec_name:
 
-            envmod.module('load', 'hpctoolkit')
-
             # Create the code structure file
             hpcstruct_fname = '{0}.hpcstruct'.format(self.exec_name)
             hpcstruct_path = os.path.join(self.expt.lab.bin_path,
@@ -407,9 +405,6 @@ class Model(object):
 
         if self.expt.config.get('scalasca', False):
 
-            envmod.module('use', '/home/900/mpc900/my_modules')
-            envmod.module('load', 'scalasca')
-
             scorep_path = [os.path.join(self.output_path, f)
                            for f in os.listdir(self.output_path)
                            if f.startswith('scorep')][0]
@@ -417,8 +412,6 @@ class Model(object):
             sp.check_call(shlex.split(cmd))
 
         if self.expt.config.get('scorep', False):
-
-            envmod.module('load', 'scorep')
 
             scorep_path = [os.path.join(self.output_path, f)
                            for f in os.listdir(self.output_path)
