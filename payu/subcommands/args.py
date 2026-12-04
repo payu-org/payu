@@ -72,6 +72,28 @@ show_expt_paths = {
 }
 
 
+# Show failed jobs
+show_failed = {
+    'flags': ('--failed',),
+    'parameters': {
+        'action':   'store_true',
+        'dest':     'show_failed',
+        'help':     'Display failed jobs as a table in the payu status output'
+    }
+}
+
+# Show specific types of failed jobs
+filter_types = {
+    'flags': ('--type',),
+    'parameters': {
+        'action':   'extend',
+        'dest':     'filter_types',
+        'nargs':    '+',
+        'choices':  ['run', 'collate', 'postscript', 'sync', 'catalog'],
+        'help':     'Show failed jobs of the selected types, e.g., `payu status --type run sync`',
+    }
+}
+
 hard_sweep = {
     'flags': ('--hard',),
     'parameters': {
