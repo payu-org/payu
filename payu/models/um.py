@@ -306,7 +306,7 @@ def date_to_um_dump_date(date):
 
     if date.month > 12:
         raise errors.PayuRuntimeError(
-            f"Invalid month {date.month} in date {date}: "
+            f"Invalid month {date.month} in date: {date}"
         )
 
     decade = date.year // 10
