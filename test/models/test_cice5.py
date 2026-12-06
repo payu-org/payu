@@ -148,7 +148,7 @@ def test_Experiment_fails(config, cice_config_files):
     with cd(ctrldir):
 
         lab = payu.laboratory.Laboratory(lab_path=str(labdir))
-        with pytest.raises(RuntimeError, match='`restart_dir`'):
+        with pytest.raises(payu.errors.PayuRuntimeError, match='`restart_dir`'):
             expt = payu.experiment.Experiment(lab, reproduce=False)
 
 LEAP_CICE_NML = deepcopy(DEFAULT_CICE_NML)

@@ -131,8 +131,6 @@ class Model(object):
 
                 self.input_paths.append(input_dir)
             else:
-                # Test for path relative to /${lab_path}/input/${model_name}
-                assert self.input_basepath
                 rel_path = os.path.join(self.input_basepath, input_dir)
                 if os.path.exists(rel_path):
                     # Resolve symlinks

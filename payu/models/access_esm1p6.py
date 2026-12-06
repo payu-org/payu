@@ -24,6 +24,7 @@ from datetime import datetime
 from payu.fsops import make_symlink
 from payu.models.model import Model, IntakeMixin
 import payu.calendar as cal
+from payu import errors
 
 INIT_DATE = 10101 #aka 0001/01/01
 # this is the reference date for time calculations in CICE5, 
@@ -242,7 +243,12 @@ class AccessEsm1p6(IntakeMixin, Model):
                     s = f.read()
                     m = re.search(r"^[ \t]*\$RUNTIME.*?^[ \t]*(\d+)", s,
                                   re.MULTILINE | re.DOTALL)
-                    assert (m is not None)
+
+                    if m is None:
+                        raise errors.PayuRuntimeError(
+                            f"Could not find a $RUNTIME entry in {namcouple}.\n"
+                            "Please check that the file has a '$RUNTIME' entry followed by a number."
+                        )
                     s = s[:m.start(1)] + str(run_runtime) + s[m.end(1):]
 
                 with open(namcouple, 'w') as f:

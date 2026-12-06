@@ -27,6 +27,7 @@ yaml.default_flow_style = False
 from payu.fsops import make_symlink
 from payu.models.model import Model
 import payu.calendar as cal
+from payu import errors
 
 # UM in access always uses proleptic gregorian calendar
 UM_CFTIME_CALENDAR = "proleptic_gregorian"
@@ -303,7 +304,10 @@ def date_to_um_dump_date(date):
     is writing 01a10.
     """
 
-    assert(date.month <= 12)
+    if date.month > 12:
+        raise errors.PayuRuntimeError(
+            f"Invalid month {date.month} in date: {date}"
+        )
 
     decade = date.year // 10
     # UM can only handle 36 decades then goes back to the beginning.
@@ -330,7 +334,10 @@ def date_to_um_date(date):
     Convert a date object to 'year, month, day, hour, minute, second.'
     """
 
-    assert date.hour == 0 and date.minute == 0 and date.second == 0
+    if date.hour != 0 or date.minute !=0 or date.second != 0:
+        raise errors.PayuRuntimeError(
+            "UM start dates must be at midnight (00:00:00), got {date}."
+        )
 
     return [date.year, date.month, date.day, 0, 0, 0]
 
@@ -353,7 +360,10 @@ def um_time_to_time(d):
     Only days are supported.
     """
 
-    assert d[0] == 0 and d[1] == 0 and d[3] == 0 and d[4] == 0 and d[5] == 0
+    if d[0] != 0 or d[1] != 0 or d[3] != 0 or d[4] != 0 or d[5] != 0:
+        raise errors.PayuRuntimeError(
+            "Unsupported UM run length {d}: only whole days are supported."
+        )
 
     return d[2]*86400
 
@@ -366,6 +376,10 @@ def time_to_um_time(seconds):
     Only days are supported.
     """
 
-    assert(seconds % 86400 == 0)
+    if seconds % 86400 != 0:
+        raise errors.PayuConfigError(
+            "UM runtime must be whole number of days, "
+            f"got {seconds} seconds."
+        )
 
     return [0, 0, seconds // 86400, 0, 0, 0]

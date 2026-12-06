@@ -271,7 +271,12 @@ class Mitgcm(Model):
                 os.path.join(self.work_path, 'STDOUT.tar.bz2'))
 
             rc = sp.Popen(shlex.split(cmd) + stdout_files).wait()
-            assert rc == 0
+
+            if rc != 0:
+                raise errors.PayuRuntimeError(
+                    f"Failed to create STDOUT.tar.bz2 in {self.work_path} "
+                    f"(tar exited with code {rc}). STDOUT files were not removed."
+                )
 
         for f in stdout_files:
             os.remove(os.path.join(self.work_path, f))
