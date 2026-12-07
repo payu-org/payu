@@ -238,35 +238,6 @@ def is_conda():
     return os.path.exists(os.path.join(sys.prefix, 'conda-meta'))
 
 
-def parse_ldd_output(ldd_output):
-    """Parses the string output from ldd and returns a dictionary of lib filename and fullpath pairs"""
-    needed_libs = {}
-    for line in ldd_output.split("\n"):
-        word_list = line.split()
-        if len(word_list) >= 3 and word_list[1] == '=>':
-            needed_libs[word_list[0]] = word_list[2]
-    return needed_libs
-
-
-def required_libs(bin_path):
-    """
-    Runs ldd command and parses the output.
-    This function should only be called once per binary
-    i.e. Use a singleton pattern in the caller object.
-    PARAMETERS:
-        string bin_path: full path to the binary
-    RETURN:
-        dict: {filename-of-lib: fullpath-of-file}
-    """
-    cmd = 'ldd {0}'.format(bin_path)
-    try:
-        ldd_out = subprocess.check_output(shlex.split(cmd)).decode('ascii')
-    except:
-        warnings.warn(f"Error running ldd command on exe path: {bin_path}")
-        return {}
-    return parse_ldd_output(ldd_out)
-
-
 def list_sorted_archive_dirs(archive_path: Union[Path, str],
                       dir_type: str = "output") -> List[str]:
     """Return a sorted list of restart or output directories in archive"""

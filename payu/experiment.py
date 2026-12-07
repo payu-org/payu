@@ -331,7 +331,8 @@ class Experiment(object):
         if self.mpi_check is False or str_to_bool(os.environ.get('PAYU_MPI_CHECK', 'True').lower()) == False:
             print(f"MPIrun executable check is disabled.")
         else:
-            envmod.check_for_mpirun(added_paths)
+            mpi_runcmd = self.config.get('mpi', {}).get('runcmd', 'mpirun')
+            envmod.check_for_mpirun(added_paths, mpi_runcmd)
 
     def set_expt_pathnames(self):
 

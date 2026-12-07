@@ -20,7 +20,7 @@ title = 'collate'
 parameters = {'description': 'Collate tiled output into single output files'}
 
 arguments = [args.model, args.config, args.initial, args.laboratory,
-             args.dir_path, args.dry_run, args.script_template]
+             args.dir_path, args.dry_run, args.script_template, args.mpi_check]
 
 def submit_collate(counter, depends_on=None, config=None):
     """ Submit the collate job by calling runcmd.
@@ -38,14 +38,15 @@ def submit_collate(counter, depends_on=None, config=None):
 
 def runcmd(model_type=None, config_path=None, init_run=None, 
            lab_path=None, dir_path=None, dry_run=False, depends_on=None, 
-           exist_workflow=False, script_template=None):
+           exist_workflow=False, script_template=None, mpi_check=True):
 
     pbs_config = read_config(config_path)
     pbs_vars = cli.set_env_vars(init_run=init_run,
                                 lab_path=lab_path,
                                 dir_path=dir_path,
                                 exist_workflow=exist_workflow,
-                                script_template=script_template
+                                script_template=script_template,
+                                mpi_check=mpi_check
                                 )
 
     collate_config = pbs_config.get('collate', {})
@@ -111,7 +112,7 @@ def runcmd(model_type=None, config_path=None, init_run=None,
 
     # Initialise experiment to determine archive path and run number (which is needed to write job file)
     lab = Laboratory(model_type, config_path, lab_path)
-    expt = Experiment(lab)
+    expt = Experiment(lab, mpi_check=mpi_check)
 
     # Check whether the custom script template is tracked by Git
     if script_template:
@@ -119,7 +120,7 @@ def runcmd(model_type=None, config_path=None, init_run=None,
 
     # Submit the collation job and write queue job file
     job_id = cli.submit_job('payu-collate', pbs_config, pbs_vars, expt=expt, 
-                current_run = int(init_run) if init_run is not None else None, job_type='collate',
+                current_run = init_run, job_type='collate',
                 dry_run=dry_run, depends_on=depends_on)
     return job_id
     
@@ -138,7 +139,7 @@ def runscript(**run_args):
     lab = Laboratory(run_args.model_type,
                      run_args.config_path,
                      run_args.lab_path)
-    expt = Experiment(lab)
+    expt = Experiment(lab, mpi_check=run_args.mpi_check)
 
     # Initialise the Workflow class to manage the workflow
     workflow = Workflow.read_config(expt.config, run_number=expt.counter, skip_step='collate')

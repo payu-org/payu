@@ -41,7 +41,7 @@ test-module/3.0.1
 """
 
     # Expect an error raised
-    with pytest.raises(ValueError) as exc_info:
+    with pytest.raises(errors.PayuConfigError) as exc_info:
         check_modulefile('test-module')
         exc_info.value.startswith(
             "There are multiple modules available for test-module"
@@ -54,7 +54,7 @@ test-module/1.0.0-debug
 """
 
     # Expect an error raised
-    with pytest.raises(ValueError) as exc_info:
+    with pytest.raises(errors.PayuConfigError) as exc_info:
         check_modulefile('test-module')
         exc_info.value.startswith(
             "There are multiple modules available for test-module"
@@ -104,7 +104,7 @@ test-module/1.0.0
 """
 
     # Expect an error raised
-    with pytest.raises(ValueError) as exc_info:
+    with pytest.raises(errors.PayuConfigError) as exc_info:
         check_modulefile('test-module/1.0.0')
         exc_info.value.startswith(
             "There are multiple modules available for test-module"
@@ -117,7 +117,7 @@ def test_check_modulefile_no_modules_found(mock_module_cmd):
     mock_module_cmd.return_value.stderr = ""
 
     # Expect an error raised
-    with pytest.raises(ValueError) as exc_info:
+    with pytest.raises(errors.PayuConfigError) as exc_info:
         check_modulefile('test-module/1.0.0')
         exc_info.value.startswith("Module is not found: test-module")
 
@@ -137,10 +137,10 @@ def test_check_for_mpirun(monkeypatch, mock_shutil_which,
 
     if raise_error:
         with pytest.raises(errors.PayuConfigError) as exc_info:
-            check_for_mpirun(user_added_paths)
+            check_for_mpirun(user_added_paths, 'mpirun')
         assert str(exc_info.value) == MPI_NOT_FOUND_HELP
     else:
-        check_for_mpirun(user_added_paths)
+        check_for_mpirun(user_added_paths, 'mpirun')
         captured = capsys.readouterr().out
         assert f'payu: Found mpirun executable at {MPI_PATH}.' in captured
 

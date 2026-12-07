@@ -229,6 +229,8 @@ def submit_job(script, config, vars=None, expt=None, current_run=None,
     sched_type = scheduler_index[sched_name]
     sched = sched_type()
 
+    current_run = int(current_run) if current_run is not None else None
+
     try:
         if sched_name == 'pbs':
             # Use HPCpy to submit the job in PBS

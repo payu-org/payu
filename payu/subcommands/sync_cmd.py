@@ -13,13 +13,12 @@ import payu.subcommands.args as args
 from payu.fsops import read_config
 from payu.telemetry import record_run
 import payu.errors as errors
-from payu.branch import check_script_template_tracked
 
 title = 'sync'
 parameters = {'description': 'Sync model output to a remote directory'}
 
 arguments = [args.model, args.config, args.initial, args.laboratory, args.dir_path,
-             args.sync_restarts, args.sync_ignore_last, args.dry_run, args.script_template]
+             args.sync_restarts, args.sync_ignore_last, args.dry_run]
 
 def submit_sync(counter, depends_on=None, config=None):
     """ Submit the sync job by calling runcmd.
@@ -39,8 +38,7 @@ def submit_sync(counter, depends_on=None, config=None):
 
 
 def runcmd(model_type=None, config_path=None, init_run=None, lab_path=None, dir_path=None, 
-           sync_restarts=None, sync_ignore_last=None, dry_run=False, depends_on=None,
-           script_template=None):
+           sync_restarts=None, sync_ignore_last=None, dry_run=False, depends_on=None):
 
     pbs_config = read_config(config_path)
 
@@ -48,8 +46,7 @@ def runcmd(model_type=None, config_path=None, init_run=None, lab_path=None, dir_
                                 lab_path=lab_path,
                                 dir_path=dir_path,
                                 sync_restarts=sync_restarts,
-                                sync_ignore_last=sync_ignore_last,
-                                script_template=script_template)
+                                sync_ignore_last=sync_ignore_last)
 
     sync_config = pbs_config.get('sync', {})
 
@@ -85,13 +82,9 @@ def runcmd(model_type=None, config_path=None, init_run=None, lab_path=None, dir_
     lab = Laboratory(model_type, config_path, lab_path)
     expt = Experiment(lab)
 
-    # Check whether the custom script template is tracked by Git
-    if script_template:
-        check_script_template_tracked(Path(script_template), expt.config_path)
-
     # Submit PBS job with expt = None so no job file is written
     job_id = cli.submit_job('payu-sync', pbs_config, pbs_vars, expt=expt, 
-                   current_run=int(init_run) if init_run is not None else None, job_type='sync',
+                   current_run=init_run, job_type='sync',
                    dry_run=dry_run, depends_on=depends_on)
     return job_id
 
