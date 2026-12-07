@@ -11,7 +11,7 @@ from payu.experiment import Experiment
 from payu.laboratory import Laboratory
 import payu.subcommands.args as args
 from payu.telemetry import record_run
-from payu.fsops import read_config, str_to_bool
+from payu.fsops import read_config, str_to_bool, resolve_script_template
 import payu.errors as errors
 from payu.branch import check_script_template_tracked
 from payu.workflow import Workflow
@@ -41,11 +41,13 @@ def runcmd(model_type=None, config_path=None, init_run=None,
            exist_workflow=False, script_template=None, mpi_check=True):
 
     pbs_config = read_config(config_path)
+
+
     pbs_vars = cli.set_env_vars(init_run=init_run,
                                 lab_path=lab_path,
                                 dir_path=dir_path,
                                 exist_workflow=exist_workflow,
-                                script_template=script_template,
+                                script_template=resolve_script_template(script_template, pbs_config),
                                 mpi_check=mpi_check
                                 )
 
