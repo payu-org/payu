@@ -587,27 +587,3 @@ def test_submit_job_error_msg_from_hpcpy():
             assert "Error occurred while submitting a job to scheduler pbs" in str(exc_info.value)
             assert "Error: HPCpy submission failed" in str(exc_info.value)
 
-
-@pytest.mark.parametrize(
-    "cli_value, env_value, expected", 
-    [
-        (None, None, None),
-        (USER_TEMPLATE, None, USER_TEMPLATE),
-        (None, USER_TEMPLATE, USER_TEMPLATE),
-        # CLI > environment variable
-        (USER_TEMPLATE, "/path/to/env_script.sh", USER_TEMPLATE),
-    ]
-)
-def test_set_env_vars_script_template(cli_value, env_value, expected, monkeypatch):
-    """Test that set_env_vars correctly adds the PAYU_JOB_SCRIPT_TEMPLATE to payu_env_vars from CLI input or environment variable."""
-    if env_value is None:
-        monkeypatch.delenv("PAYU_JOB_SCRIPT_TEMPLATE", raising=False)
-    else:
-        monkeypatch.setenv("PAYU_JOB_SCRIPT_TEMPLATE", env_value)
-
-    payu_env_vars = payu.cli.set_env_vars(script_template=cli_value)
-
-    if expected is None:
-        assert "PAYU_JOB_SCRIPT_TEMPLATE" not in payu_env_vars
-    else:
-        assert payu_env_vars["PAYU_JOB_SCRIPT_TEMPLATE"] == expected

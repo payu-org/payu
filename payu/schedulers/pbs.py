@@ -518,6 +518,17 @@ class PBS(Scheduler):
 
         return job_or_cmd
 
+    def resolve_script_template(self, pbs_vars, pbs_config):
+        cli_template = pbs_vars.get('PAYU_JOB_SCRIPT_TEMPLATE', None)
+        if cli_template is not None:
+            return cli_template
+        
+        config_template = pbs_config.get('script_template', None)
+        if config_template is not None:
+            return os.path.abspath(os.path.expanduser(config_template))
+        
+        return SCRIPT_TEMPLATE
+
     def get_job_id(self, short: bool = True) -> Optional[str]:
         """Get PBS job ID
 

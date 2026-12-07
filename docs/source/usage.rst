@@ -332,9 +332,18 @@ The default job script template can be overridden with the ``--script-template/-
 
    payu run -t /path/to/my_template.sh 
 
-A custom template should retain the ``{{ modules_head }}``, ``{{ python_exe }}``
+Alternatively, you can specify a custom template in configuration file using the 
+``script_template`` option (see :ref:`config-script-template`).
+Your custom template should retain the ``{{ modules_head }}``, ``{{ python_exe }}``
 and ``{{ payu_exe }}`` placeholders. 
-The customised template will be used for the subsequent collate job.
+
+The custom template is used for run jobs and their subsequent collate jobs. 
+Postscript, sync, and catalog jobs continue to use the default template, 
+as these jobs do not require the module-loading configuration provided by the custom template.
+
+Payu recommends keeping custom job script templates in the experiment's control directory 
+and committing them to Git. 
+This ensures that the templates are tracked, reproducible, and shareable.
 
 Monitoring payu jobs
 ====================

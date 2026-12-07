@@ -27,6 +27,7 @@ verbose = True
 config = copy.deepcopy(original_config)
 
 USER_TEMPLATE = "/path/to/user_template.sh"
+CONFIG_TEMPLATE = "/path/to/config_template.sh"
 
 test_storage_groups = ['x00', 'xyz999', 'y00', 'c000', 'mm02', 'm000', 'mm01', 'a000', 'tm70', 'aa30']
 mock_job_script_path = Path("/mock/path/to/job_script.sh")
@@ -643,11 +644,23 @@ def test_validate_memory_with_queue_limits_format(mock_get_queue_node_shape, pbs
 @patch("payu.cli.submit_job")
 @patch("payu.subcommands.run_cmd.check_script_template_tracked", return_value=True)
 @patch("payu.subcommands.collate_cmd.check_script_template_tracked", return_value=True)
+@pytest.mark.parametrize("cli_template, config_template, expected_template", [
+    (USER_TEMPLATE, CONFIG_TEMPLATE, USER_TEMPLATE),
+    (USER_TEMPLATE, None, USER_TEMPLATE),
+    (None, CONFIG_TEMPLATE, CONFIG_TEMPLATE),
+    (None, None, SCRIPT_TEMPLATE),
+])
 def test_script_template_propagate_to_collate(mock_script_check_collate, 
-                            mock_script_check_run, mock_cli_submit, monkeypatch):
+                            mock_script_check_run, 
+                            mock_cli_submit, 
+                            monkeypatch,
+                            cli_template, config_template, expected_template):
     """ This is an integrated test for the propagation behaviour of script template 
     from run to collate/sync jobs. """
-    job_config = {"project": "x00", "walltime": "1:00:00", "jobname": "test-run"}
+    job_config = {"project": "x00", 
+                  "script_template": config_template, 
+                  "walltime": "1:00:00", 
+                  "jobname": "test-run"}
 
     # When user call payu run --script-template TEMPLATE
     expt = Mock(scheduler_name="none", counter=1, force=False,
@@ -658,16 +671,17 @@ def test_script_template_propagate_to_collate(mock_script_check_collate,
          patch.object(run_cmd.fsops, "read_config",
                       return_value=dict(job_config)):
         run_cmd.runcmd(model_type=None, config_path=None, init_run=None,
-                n_runs=1, lab_path=None, script_template=USER_TEMPLATE)
+                n_runs=1, lab_path=None, script_template=cli_template)
 
     # Confirm that the cli.submit_job is called with TEMPLATE inside the pbs_vars
     pbs_vars = mock_cli_submit.call_args.args[2]
-    assert pbs_vars["PAYU_JOB_SCRIPT_TEMPLATE"] == USER_TEMPLATE
+    assert pbs_vars.get('PAYU_JOB_SCRIPT_TEMPLATE', SCRIPT_TEMPLATE) == expected_template
     assert mock_script_check_run.is_called_once()
 
     # Inside the run job: mock the environment variable
-    monkeypatch.setenv("PAYU_JOB_SCRIPT_TEMPLATE",
-                       pbs_vars["PAYU_JOB_SCRIPT_TEMPLATE"])
+    if "PAYU_JOB_SCRIPT_TEMPLATE" in pbs_vars:
+        monkeypatch.setenv("PAYU_JOB_SCRIPT_TEMPLATE",
+                        pbs_vars["PAYU_JOB_SCRIPT_TEMPLATE"])
 
     # Collate is submitted inside this run job
     mock_cli_submit.reset_mock()
@@ -679,10 +693,13 @@ def test_script_template_propagate_to_collate(mock_script_check_collate,
 
     # Check that cli.submit_job is called with the USER_TEMPLATE inside the pbs_vars
     pbs_vars = mock_cli_submit.call_args.args[2]
-    assert pbs_vars["PAYU_JOB_SCRIPT_TEMPLATE"] == USER_TEMPLATE
+    assert pbs_vars.get('PAYU_JOB_SCRIPT_TEMPLATE', SCRIPT_TEMPLATE) == expected_template
 
-    # Confirm that the check_script_template_tracked is called for collate and sync
-    assert mock_script_check_collate.is_called_once() 
+    # Confirm that the check_script_template_tracked is called for collate
+    if expected_template != SCRIPT_TEMPLATE:
+        assert mock_script_check_collate.is_called_once() 
+    else:
+        mock_script_check_collate.assert_not_called()
 
 @patch("payu.schedulers.pbs.hpcpy.client.pbs.PBSClient")
 @patch("payu.schedulers.pbs.check_exe_path", side_effect=lambda x, y: y)

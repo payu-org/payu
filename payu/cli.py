@@ -203,7 +203,6 @@ def set_env_vars(init_run=None, n_runs=None, lab_path=None, dir_path=None,
         payu_env_vars['PAYU_REPEAT'] = repeat
 
     # Explicit CLI flag wins; otherwise inherit from the parent job's environment
-    script_template = script_template or os.environ.get('PAYU_JOB_SCRIPT_TEMPLATE')
     if script_template:
         payu_env_vars['PAYU_JOB_SCRIPT_TEMPLATE'] = os.path.abspath(os.path.expanduser(script_template))
         

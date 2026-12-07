@@ -56,6 +56,7 @@ def runcmd(model_type, config_path, init_run, n_runs, lab_path,
 
     # Get job submission configuration
     pbs_config = fsops.read_config(config_path)
+
     pbs_vars = cli.set_env_vars(init_run=init_run,
                                 n_runs=n_runs,
                                 lab_path=lab_path,
@@ -64,7 +65,7 @@ def runcmd(model_type, config_path, init_run, n_runs, lab_path,
                                 force_prune_restarts=force_prune_restarts,
                                 runlog_off=runlog_off,
                                 repeat=repeat,
-                                script_template=script_template,
+                                script_template=fsops.resolve_script_template(script_template, pbs_config),
                                 mpi_check=mpi_check)
 
     # Initialise Experiment early so we can detect scheduler

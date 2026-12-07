@@ -678,6 +678,17 @@ Miscellaneous
    To skip this check, use the ``--mpicheck-off`` flag with
    ``payu run`` or ``payu setup``.
 
+
+
+.. _config-script-template:
+``script_template``
+   Path to a custom job script template to use for run and subsequent collate jobs
+   If not specified, Payu uses the default job script template.
+   The template can be overridden using the ``--script-template`` (or ``-t``) command-line option. 
+   Payu selects the template using the following priority: 
+   Command-line argument, configuration file, default template.
+   Please see :ref:`job-script-templates` for details on creating and using custom job script templates.
+
 ``payu_minimum_version``
    Specify the minimum version of payu required to run the configuration.
    At the start of experiment setup, payu checks whether its current version

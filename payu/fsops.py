@@ -414,3 +414,15 @@ def str_to_bool(value):
         raise ValueError(f"Input is not acceptable. Please use 'True' or 'False' or '1' or '0'.")
     
 
+def resolve_script_template(script_template, config):
+    if script_template:
+        return script_template
+    
+    if os.environ.get('PAYU_JOB_SCRIPT_TEMPLATE', None):
+        return os.environ.get('PAYU_JOB_SCRIPT_TEMPLATE', None)
+    
+    config_template = config.get('script_template', None)
+    if config_template:
+        return config_template
+
+    return None
