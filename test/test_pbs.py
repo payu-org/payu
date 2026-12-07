@@ -643,8 +643,7 @@ def test_validate_memory_with_queue_limits_format(mock_get_queue_node_shape, pbs
 @patch("payu.cli.submit_job")
 @patch("payu.subcommands.run_cmd.check_script_template_tracked", return_value=True)
 @patch("payu.subcommands.collate_cmd.check_script_template_tracked", return_value=True)
-@patch("payu.subcommands.sync_cmd.check_script_template_tracked", return_value=True)
-def test_script_template_propagate_to_collate_sync(mock_script_check_sync, mock_script_check_collate, 
+def test_script_template_propagate_to_collate(mock_script_check_collate, 
                             mock_script_check_run, mock_cli_submit, monkeypatch):
     """ This is an integrated test for the propagation behaviour of script template 
     from run to collate/sync jobs. """
@@ -670,23 +669,20 @@ def test_script_template_propagate_to_collate_sync(mock_script_check_sync, mock_
     monkeypatch.setenv("PAYU_JOB_SCRIPT_TEMPLATE",
                        pbs_vars["PAYU_JOB_SCRIPT_TEMPLATE"])
 
-    # Collate and sync are submitted inside this run job
-    for module, submit in [(collate_cmd, collate_cmd.submit_collate),
-                           (sync_cmd, sync_cmd.submit_sync)]:
-        mock_cli_submit.reset_mock()
-        with patch.object(module, "Laboratory"), \
-             patch.object(module, "Experiment"), \
-             patch.object(module, "read_config",
-                          return_value=dict(job_config)):
-            submit(1, depends_on="123.gadi-pbs", config={"sync": {}})
+    # Collate is submitted inside this run job
+    mock_cli_submit.reset_mock()
+    with patch.object(collate_cmd, "Laboratory"), \
+            patch.object(collate_cmd, "Experiment"), \
+            patch.object(collate_cmd, "read_config",
+                        return_value=dict(job_config)):
+        collate_cmd.submit_collate(1, depends_on="123.gadi-pbs", config={"sync": {}})
 
-        # Check that cli.submit_job is called with the USER_TEMPLATE inside the pbs_vars
-        pbs_vars = mock_cli_submit.call_args.args[2]
-        assert pbs_vars["PAYU_JOB_SCRIPT_TEMPLATE"] == USER_TEMPLATE
+    # Check that cli.submit_job is called with the USER_TEMPLATE inside the pbs_vars
+    pbs_vars = mock_cli_submit.call_args.args[2]
+    assert pbs_vars["PAYU_JOB_SCRIPT_TEMPLATE"] == USER_TEMPLATE
 
-        # Confirm that the check_script_template_tracked is called for collate and sync
-        assert mock_script_check_collate.is_called_once() 
-        assert mock_script_check_sync.is_called_once()
+    # Confirm that the check_script_template_tracked is called for collate and sync
+    assert mock_script_check_collate.is_called_once() 
 
 @patch("payu.schedulers.pbs.hpcpy.client.pbs.PBSClient")
 @patch("payu.schedulers.pbs.check_exe_path", side_effect=lambda x, y: y)

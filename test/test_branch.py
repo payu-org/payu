@@ -11,7 +11,7 @@ from unittest.mock import patch, MagicMock
 
 from payu.branch import add_new_key_to_config, check_restart, switch_symlink, check_existing_restart_in_archive
 from payu.branch import checkout_branch, clone, list_branches, DEFAULT_PARENT_STRING
-from payu.branch import check_script_template_tracked
+from payu.branch import check_script_template_tracked, SCRIPT_TEMPLATE_TRACKING_MESSAGE
 from payu.metadata import PARENT_UUID_FIELD, PARENT_HASH_FIELD
 from payu.metadata import no_archive_msg
 from payu.fsops import read_config
@@ -1123,6 +1123,4 @@ def test_check_script_template_tracked(capsys, caplog):
         check_script_template_tracked(untracked_template, ctrldir / "config.yaml")
 
     assert (f"Using custom job script template: {untracked_template}.") in caplog.messages
-    assert (
-        f"Payu recommends adding the custom template to git history using `git add {untracked_template}`."
-    ) in caplog.text
+    assert SCRIPT_TEMPLATE_TRACKING_MESSAGE in caplog.text

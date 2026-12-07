@@ -9,11 +9,9 @@ import os
 import shlex
 import subprocess
 import shutil
+import warnings
 import payu.errors as errors
 
-
-DEFAULT_BASEPATH = '/opt/Modules'
-DEFAULT_VERSION = 'v4.3.0'
 
 MODULE_NOT_FOUND_HELP = """ To fix module not being found:
 - Check module name and version in config.yaml (listed under `modules: load:`)
@@ -53,13 +51,13 @@ def module_available():
     return result.returncode == 0
 
 
-def check_for_mpirun(user_added_paths):
+def check_for_mpirun(user_added_paths, mpi_runcmd):
     """Check if mpirun is available in the PATH."""
     # collect all mpirun paths from the user added PATH and $PATH itself
     search_paths = os.pathsep.join([*user_added_paths, os.environ.get('PATH', '')])
 
     # Use shutil.which to find the first mpirun in the search paths
-    mpi_path = shutil.which('mpirun', path=search_paths)
+    mpi_path = shutil.which(mpi_runcmd, path=search_paths)
 
     # If mpirun paths are all None, raise error
     if mpi_path is None:
@@ -116,7 +114,7 @@ def check_user_modulepaths(user_modules, user_modulepaths):
     _check_modulepaths_exist(user_modulepaths)
 
     if not module_available():
-        print(
+        warnings.warn(
             'payu: warning: No Environment Modules found; ' +
             'skipping running module use/load commands for any module ' +
             'directories/modulefiles defined in config.yaml')
@@ -167,11 +165,11 @@ def check_modulefile(modulefile: str, modulepaths: list = None) -> None:
     # Modules are used for finding model executable paths - so check
     # for unique module, or an exact match for the modulefile name
     if len(modules_avail) > 1 and modules_avail.count(modulefile) != 1:
-        raise ValueError(
+        raise errors.PayuConfigError(
             f"There are multiple modules available for {modulefile}:\n" +
             f"{output}\n{MULTIPLE_MODULES_HELP}")
     elif len(modules_avail) == 0:
-        raise ValueError(
+        raise errors.PayuConfigError(
             f"Module is not found: {modulefile}\n{MODULE_NOT_FOUND_HELP}"
         )
 

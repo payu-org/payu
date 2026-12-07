@@ -334,7 +334,7 @@ The default job script template can be overridden with the ``--script-template/-
 
 A custom template should retain the ``{{ modules_head }}``, ``{{ python_exe }}``
 and ``{{ payu_exe }}`` placeholders. 
-The customised template will be used for subsequent collate and sync jobs.
+The customised template will be used for the subsequent collate job.
 
 Monitoring payu jobs
 ====================

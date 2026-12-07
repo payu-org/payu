@@ -92,7 +92,7 @@ def test_init_with_mpicheck(monkeypatch, mpicheck_arg, mpicheck_env, expected_mp
 
     assert expt.mpi_check is mpicheck_arg
     if expected_mpicheck:
-        mock_check.assert_called_once_with(fake_paths)
+        mock_check.assert_called_once_with(fake_paths, 'mpirun')
     else:
         mock_check.assert_not_called()
 

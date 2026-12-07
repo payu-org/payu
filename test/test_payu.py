@@ -244,15 +244,6 @@ def test_lab_no_model():
         payu.laboratory.Laboratory()
 
 
-def test_parse_ldd_output():
-    ldd_output_path = os.path.join('test', 'resources', 'sample_ldd_output.txt')
-    with open(ldd_output_path, 'r') as f:
-        ldd_output = f.read()
-    required_libs = payu.fsops.parse_ldd_output(ldd_output)
-    assert(len(required_libs) == 4)
-    assert(required_libs['libmpi.so.40'] == '/apps/openmpi/4.0.2/lib/libmpi.so.40')
-
-
 def test_env_with_python_path_is_first():
     """Test that python directory is at the front of PATH env var"""
     env = payu.fsops.env_with_python_path()

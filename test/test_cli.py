@@ -329,6 +329,7 @@ def test_parse_collate(parser):
     assert args.pop('dir_path') is None
     assert args.pop('dry_run') is False
     assert args.pop('script_template') is None
+    assert args.pop('mpi_check') is True
 
     assert len(args) == 0
 
@@ -342,6 +343,7 @@ def test_parse_collate(parser):
         "--directory path/to/files "
         "--dry-run "
         f"--script-template {USER_TEMPLATE} "
+        "--mpicheck-off"
     )
 
     run_cmd, args = parse_args(parser, long_cmd)
@@ -355,6 +357,7 @@ def test_parse_collate(parser):
     assert args.pop('dir_path') == 'path/to/files'
     assert args.pop('dry_run') is True
     assert args.pop('script_template')  == USER_TEMPLATE
+    assert args.pop('mpi_check') is False
 
     assert len(args) == 0
 
@@ -378,6 +381,7 @@ def test_parse_collate(parser):
     assert args.pop('dir_path') == 'path/to/files'
     assert args.pop('dry_run') is False
     assert args.pop('script_template') is None
+    assert args.pop('mpi_check') is True
 
     assert len(args) == 0
 
