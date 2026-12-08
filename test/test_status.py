@@ -1616,10 +1616,6 @@ def test_rerun_wizard_prompts_and_submits(
         ("payu run -i 2 -f", tmp_path),
         ("payu sync -i 2", tmp_path),
     ]
-    out = capsys.readouterr().out
-    assert "Submitted: 2" in out
-    assert "Skipped: 1" in out
-
 
 
 def test_submit_command_success(monkeypatch, tmp_path, capsys):

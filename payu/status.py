@@ -25,7 +25,7 @@ LINE_WIDTH = 40
 
 RERUN_HELP = (
     "To see the commands for rerunning failed jobs, use:\n"
-    "    payu status --rerun-fails"
+    "    payu status --rerun-failed"
 )
 
 def find_file_match(pattern: str, path: Path) -> Optional[Path]:
