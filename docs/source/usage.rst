@@ -337,9 +337,8 @@ Alternatively, you can specify a custom template in configuration file using the
 Your custom template should retain the ``{{ modules_head }}``, ``{{ python_exe }}``
 and ``{{ payu_exe }}`` placeholders. 
 
-The custom template is used for run jobs and their subsequent collate jobs. 
-Postscript, sync, and catalog jobs continue to use the default template, 
-as these jobs do not require the module-loading configuration provided by the custom template.
+The custom template is used for run jobs and their subsequent collate/sync/catalog jobs. 
+Postscripts are submitted directly without generating a job script.
 
 Payu recommends keeping custom job script templates in the experiment's control directory 
 and committing them to Git. 
