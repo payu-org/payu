@@ -415,6 +415,7 @@ def str_to_bool(value):
     
 
 def resolve_script_template(script_template, config):
+    """ script_template can be provided in CLI > environment variable > config file."""
     if script_template:
         return script_template
     

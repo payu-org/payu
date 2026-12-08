@@ -24,7 +24,7 @@ from filelock import SoftFileLease, Timeout
 import hpcpy
 import hpcpy.templates as ht
 
-from payu.fsops import check_exe_path, atomic_write_file
+from payu.fsops import check_exe_path, atomic_write_file, resolve_script_template
 from payu.manifest import Manifest
 from payu.schedulers.scheduler import Scheduler
 import payu.errors as errors
@@ -496,7 +496,8 @@ class PBS(Scheduler):
         check_storage_access(storages, user_groups)
 
         # Read PAYU_JOB_SCRIPT_TEMPLATE from pbs_vars if is provided by user
-        job_script_template = pbs_vars.get('PAYU_JOB_SCRIPT_TEMPLATE', SCRIPT_TEMPLATE)  
+        pbs_var_template = pbs_vars.get('PAYU_JOB_SCRIPT_TEMPLATE', None)
+        job_script_template = resolve_script_template(pbs_var_template, pbs_config)
 
         # Submit with HPCpy PBSClient
         job_or_cmd = client.submit(
@@ -507,7 +508,7 @@ class PBS(Scheduler):
                       variables = pbs_vars,
                       depends_on = depends_on,
                       # Override the job script template if specified in environment variable
-                      job_script = job_script_template,
+                      job_script = job_script_template if job_script_template else SCRIPT_TEMPLATE,
                       render = True,
                       python_exe = python_exe,
                       executable = pbs_script,
@@ -517,17 +518,6 @@ class PBS(Scheduler):
                       )
 
         return job_or_cmd
-
-    def resolve_script_template(self, pbs_vars, pbs_config):
-        cli_template = pbs_vars.get('PAYU_JOB_SCRIPT_TEMPLATE', None)
-        if cli_template is not None:
-            return cli_template
-        
-        config_template = pbs_config.get('script_template', None)
-        if config_template is not None:
-            return os.path.abspath(os.path.expanduser(config_template))
-        
-        return SCRIPT_TEMPLATE
 
     def get_job_id(self, short: bool = True) -> Optional[str]:
         """Get PBS job ID

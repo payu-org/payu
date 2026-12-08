@@ -53,9 +53,6 @@ Where BRANCH_NAME is the name of the branch"""
 
 DEFAULT_PARENT_STRING = "BASE"
 
-SCRIPT_TEMPLATE_TRACKING_MESSAGE = """Payu recommends tracking the custom job script template in Git.
-Please add your template to the control directory and commit it."""
-
 def check_restart(restart_path: Path) -> Path:
     """Checks if restart path exists and whether the archive already
     has pre-existing restarts. Returns a resolved restart path
@@ -510,19 +507,3 @@ def list_branches(config_path: Optional[Path] = None,
         if branch != current_branch:
             print(f"{label}: {branch_name}")
             print_branch_metadata(branch, verbose)
-
-
-def check_script_template_tracked(script_template: Path, config_path: Path) -> None:
-    """Print a message to the user about the script template being used.
-    Print recommend tracking message if the script template is not tracked by Git.
-
-    Parameters:
-        script_template: Path
-            Path to the script template being used
-    """
-    logger.info(f"Using custom job script template: {script_template}.")
-
-    control_path = get_control_path(config_path)
-    git_repo = GitRepository(control_path)
-    if not git_repo.is_tracked(script_template):
-        logger.info(SCRIPT_TEMPLATE_TRACKING_MESSAGE)
