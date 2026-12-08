@@ -916,6 +916,16 @@ def test_safe_ask_handles_interrupt(monkeypatch):
 
     assert e.value.code == 0
 
+def test_safe_ask_shows_flowchart_on_question_mark(monkeypatch):
+    """ Test clone's safe_ask shows the flowchart on "?" and asks again"""
+    mock_show_flowchart = MagicMock()
+    monkeypatch.setattr(clone_cmd, "show_flowchart", mock_show_flowchart)
+    mock_question = MagicMock()
+    mock_question.ask.side_effect = ["?", "answer"]
+
+    assert clone_cmd.safe_ask(mock_question) == "answer"
+    mock_show_flowchart.assert_called_once_with()
+
 def test_fetch_branches(monkeypatch):
     """ Test if fetch_branches correctly fetches branches from remote repository"""
     mock_stdout = """abcdef	refs/heads/master

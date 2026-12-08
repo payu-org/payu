@@ -1,11 +1,13 @@
 import json
+import os
 import pytest
 from freezegun import freeze_time
 import cftime
 import shutil
+import subprocess
 from unittest.mock import Mock, MagicMock
 
-from test.common import cd, tmpdir, labdir, write_config, ctrldir_basename, ctrldir
+from test.common import cd, tmpdir, labdir, write_config, ctrldir_basename, ctrldir, archive_dir
 
 from payu.status import (
     _sort_run_jobs,
@@ -14,17 +16,29 @@ from payu.status import (
     find_scheduler_logs,
     get_job_file_list,
     build_job_info,
+    filter_failed_jobs,
+    display_failed_jobs,
     display_job_info,
     display_remaining_runs,
     collect_expt_paths,
     display_expt_paths,
     parse_exit_status_from_logs,
     update_postscript_job_file,
+    LINE_WIDTH,
+    RERUN_HELP,
 )
 
 from payu.laboratory import Laboratory
 from payu.experiment import Experiment
-from payu.subcommands.status_cmd import runcmd
+from payu.subcommands.status_cmd import (
+    runcmd,
+    build_rerun_commands,
+    rerun_failed_jobs,
+    ask_for_action,
+    ask_for_updated_command,
+    submit_command,
+)
+from payu.subcommands.prompts import safe_ask
 from payu.git_utils import PayuGitWarning
 import payu.errors as errors
 from payu.metadata import no_archive_msg
@@ -1300,7 +1314,7 @@ def test_display_remaining_runs_no_run_info(tmp_path, capsys, archive_jobs, data
     """Test that the display_remaining_runs does not print anything if 
     - no job file is found,
     - no run info is found for the latest run number."""
-    display_remaining_runs(tmp_path / "archive", data, 40)
+    display_remaining_runs(tmp_path / "archive", data)
     assert capsys.readouterr().out == ""
 
 
@@ -1322,7 +1336,7 @@ def test_display_remaining_runs_equal_to_one(tmp_path, capsys, archive_jobs):
     }
     data["runs"][2]["run"][0]["payu_n_runs"] = 1
 
-    display_remaining_runs(tmp_path / "archive", data, 40)
+    display_remaining_runs(tmp_path / "archive", data)
     assert capsys.readouterr().out == ""
 
 
@@ -1345,5 +1359,295 @@ def test_display_remaining_runs_failed_job(tmp_path, capsys, archive_jobs):
     data["runs"][2]["run"][0]["payu_n_runs"] = 3
 
     # Should not display remaining runs
-    display_remaining_runs(tmp_path / "archive", data, 40)
+    display_remaining_runs(tmp_path / "archive", data)
     assert capsys.readouterr().out == ""
+
+
+def make_job_dict(job_id, exit_status):
+    return {
+        "job_id": job_id,
+        "exit_status": exit_status,
+        "stdout_file": f"{ctrldir}/{job_id}.o1000",
+        "stderr_file": f"{ctrldir}/{job_id}.e1000",
+    }
+
+
+@pytest.fixture
+def job_info_with_failures():
+    """Build a job info data structure for three runs with a mix of job types and failures:
+    - run 0: all jobs succeeded
+    - run 1: collate failed then succeeded on retry (latest ok), sync failed
+    - run 2: run, collate, postscript and sync jobs all failed
+    """
+    return {
+        "runs": {
+            0: {
+                "run": [make_job_dict("run-0", 0)],
+                "collate": [make_job_dict("collate-0", 0)],
+                "sync": [make_job_dict("sync-0", 0)],
+            },
+            1: {
+                "run": [make_job_dict("run-1", 0)],
+                "collate": [make_job_dict("collate-1a", 1), make_job_dict("collate-1b", 0)],
+                "sync": [make_job_dict("sync-1", 1)],
+            },
+            2: {
+                "run": [make_job_dict("run-2", 1)],
+                "collate": [make_job_dict("collate-2", 1)],
+                "postscript": [make_job_dict("postscript-2", 1)],
+                "sync": [make_job_dict("sync-2", 1)],
+            },
+        }
+    }
+
+
+@pytest.mark.parametrize(
+    "filter_types, expected",
+    [
+        (
+            None,
+            {
+                1: {"sync": [make_job_dict("sync-1", 1)]},
+                2: {
+                    "run": [make_job_dict("run-2", 1)],
+                    "collate": [make_job_dict("collate-2", 1)],
+                    "postscript": [make_job_dict("postscript-2", 1)],
+                    "sync": [make_job_dict("sync-2", 1)],
+                },
+            },
+        ),
+        (
+            ["collate"],
+            {2: {"collate": [make_job_dict("collate-2", 1)]}},
+        ),
+        (
+            ["sync"],
+            {
+                1: {"sync": [make_job_dict("sync-1", 1)]},
+                2: {"sync": [make_job_dict("sync-2", 1)]},
+            },
+        ),
+        (
+            ["sync", "postscript"],
+            {
+                1: {"sync": [make_job_dict("sync-1", 1)]},
+                2: {"postscript": [make_job_dict("postscript-2", 1)],
+                    "sync": [make_job_dict("sync-2", 1)]},
+            },
+        ),
+        # Job type with no failures/data
+        (["catalog"], {}),
+    ],
+)
+def test_filter_failed_jobs(job_info_with_failures, filter_types, expected):
+    """Test that filter_failed_jobs correctly filters the job info to 
+    only include failed jobs of the specified types."""
+    filtered = filter_failed_jobs(job_info_with_failures, filter_types)
+
+    assert filtered["runs"] == expected
+
+
+
+def test_display_failed_jobs(capsys, job_info_with_failures):
+    """Failed jobs are listed per run, using the stdout path as the error log"""
+    data = filter_failed_jobs(job_info_with_failures)
+
+    # Mock the situation when log file is moved to /scratch archive directory
+    data["runs"][2]["run"][0]["stdout_file"] = f"{archive_dir}/run-2.o1000"
+
+    # Make a symlink in control directory to the archive directory
+    os.makedirs(ctrldir, exist_ok=True)
+    os.makedirs(archive_dir, exist_ok=True)
+    os.symlink(archive_dir, os.path.join(ctrldir, "archive"))
+
+    display_failed_jobs(data, ctrldir)
+
+    sep = "=" * LINE_WIDTH
+    dash = "-" * LINE_WIDTH
+    expected = f"""{sep}
+Run   | Job type     | Error log
+{dash}
+1     | Sync         | sync-1.o1000
+{dash}
+2     | Run          | archive/run-2.o1000
+2     | Collate      | collate-2.o1000
+2     | Postscript   | postscript-2.o1000
+2     | Sync         | sync-2.o1000
+{sep}
+{RERUN_HELP}"""
+    assert capsys.readouterr().out.strip() == expected.strip()
+
+
+@pytest.mark.parametrize("data", [{}, {"runs": {}}])
+def test_display_failed_jobs_no_failures(capsys, data):
+    """display_failed_jobs should print a message when there are no failed jobs."""
+    display_failed_jobs(data, ctrldir)
+
+    assert capsys.readouterr().out == "No failed jobs found.\n"
+
+
+def test_build_rerun_commands(job_info_with_failures):
+    """Test that build_rerun_commands generates the correct rerun commands 
+    for failed jobs."""
+    data = filter_failed_jobs(job_info_with_failures)
+
+    assert build_rerun_commands(data) == [
+        (1, "sync", "payu sync -i 1"),
+        (2, "run", "payu run -i 2"),
+        (2, "collate", "payu collate -i 2"),
+        (2, "postscript", "payu postscript -i 2"),
+        (2, "sync", "payu sync -i 2"),
+    ]
+
+
+@pytest.mark.parametrize("data", [{}, {"runs": {}}])
+def test_build_rerun_commands_no_failures(data):
+    assert build_rerun_commands(data) == []
+
+
+@pytest.mark.parametrize(
+    "user_input, validation, answer",
+    [
+        ("y", True, "y"),
+        (" N ", True, "n"),
+        ("E", True, "e"),
+        ("", "Please enter y, n or e.", ""),
+        ("yes", "Please enter y, n or e.", "yes"),
+    ],
+)
+def test_ask_for_action_validate(monkeypatch, user_input, validation, answer):
+    """Only y, n or e (ignoring case and whitespace) pass validation in ask_for_action"""
+    mock_text = MagicMock()
+    mock_text.return_value.ask.return_value = user_input
+    monkeypatch.setattr("questionary.text", mock_text)
+
+    assert ask_for_action("collate", 2, "payu collate -i 2") == answer
+
+    validate = mock_text.call_args.kwargs["validate"]
+    assert validate(user_input) == validation
+
+    message = mock_text.call_args.args[0]
+    assert message == (
+        "Re-submit 'collate' job for run 2 [payu collate -i 2] (y/n/e)?"
+    )
+
+
+def test_ask_for_updated_command(monkeypatch):
+    """The answer in ask_for_updated_command is stripped and the old command is offered as the default"""
+    mock_text = MagicMock()
+    mock_text.return_value.ask.return_value = "  payu run -i 2 -f  "
+    monkeypatch.setattr("questionary.text", mock_text)
+
+    assert ask_for_updated_command("payu run -i 2") == "payu run -i 2 -f"
+
+    assert mock_text.call_args.args[0] == "Please enter the updated command:"
+    assert mock_text.call_args.kwargs["default"] == "payu run -i 2"
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("payu run -i 2", True),
+        (" payu run ", True),
+        ("", "Command cannot be empty."),
+        ("   ", "Command cannot be empty."),
+    ],
+)
+def test_ask_for_updated_command_validate(monkeypatch, text, expected):
+    """Empty or whitespace-only commands fail validation in ask_for_updated_command"""
+    mock_text = MagicMock()
+    mock_text.return_value.ask.return_value = "payu run -i 2"
+    monkeypatch.setattr("questionary.text", mock_text)
+
+    ask_for_updated_command("payu run -i 2")
+
+    validate = mock_text.call_args.kwargs["validate"]
+    assert validate(text) == expected
+
+
+def test_safe_ask_exits_when_no_answer():
+    """questionary returns None when the prompt is cancelled"""
+    mock_question = MagicMock()
+    mock_question.ask.return_value = None
+
+    with pytest.raises(SystemExit) as e:
+        safe_ask(mock_question)
+
+    assert e.value.code == 0
+
+
+def test_rerun_wizard_yes_submits_all_without_prompting(
+        monkeypatch, tmp_path, job_info_with_failures):
+    """With rerun_yes, every failed job is submitted and nothing is asked"""
+    data = filter_failed_jobs(job_info_with_failures, ["run", "sync"])
+    mock_submit = MagicMock(return_value=True)
+    mock_ask = MagicMock()
+    monkeypatch.setattr("payu.subcommands.status_cmd.submit_command", mock_submit)
+    monkeypatch.setattr("payu.subcommands.status_cmd.ask_for_action", mock_ask)
+
+    rerun_failed_jobs(data, tmp_path, assume_yes=True)
+
+    mock_ask.assert_not_called()
+    assert [c.args for c in mock_submit.call_args_list] == [
+        ("payu sync -i 1", tmp_path),
+        ("payu run -i 2", tmp_path),
+        ("payu sync -i 2", tmp_path),
+    ]
+
+
+def test_rerun_wizard_prompts_and_submits(
+        monkeypatch, tmp_path, capsys, job_info_with_failures):
+    """Without rerun_yes, answers decide whether to skip, edit or submit"""
+    data = filter_failed_jobs(job_info_with_failures, ["run", "sync"])
+    mock_submit = MagicMock(return_value=True)
+    monkeypatch.setattr("payu.subcommands.status_cmd.submit_command", mock_submit)
+    monkeypatch.setattr(
+        "payu.subcommands.status_cmd.ask_for_action",
+        MagicMock(side_effect=["n", "e", "y"]),
+    )
+    monkeypatch.setattr(
+        "payu.subcommands.status_cmd.ask_for_updated_command",
+        lambda command: command + " -f",
+    )
+
+    rerun_failed_jobs(data, tmp_path)
+
+    assert [c.args for c in mock_submit.call_args_list] == [
+        ("payu run -i 2 -f", tmp_path),
+        ("payu sync -i 2", tmp_path),
+    ]
+    out = capsys.readouterr().out
+    assert "Submitted: 2" in out
+    assert "Skipped: 1" in out
+
+
+
+def test_submit_command_success(monkeypatch, tmp_path, capsys):
+    """submit_command runs the split command in the control directory"""
+    mock_run = MagicMock()
+    monkeypatch.setattr("payu.subcommands.status_cmd.subprocess.run", mock_run)
+
+    assert submit_command("payu run -i 2", tmp_path) is True
+
+    assert mock_run.call_args.args == (["payu", "run", "-i", "2"],)
+    assert mock_run.call_args.kwargs["cwd"] == tmp_path
+    assert mock_run.call_args.kwargs["check"] is True
+    assert capsys.readouterr().out == (
+        "--- Successfully executed 'payu run -i 2' ---\n"
+    )
+
+
+def test_submit_command_called_process_error(monkeypatch, tmp_path, capsys):
+    """A failing command returns False and prints its stderr and stdout"""
+    error = subprocess.CalledProcessError(
+        1, "payu run", output="some stdout", stderr="some stderr")
+    monkeypatch.setattr(
+        "payu.subcommands.status_cmd.subprocess.run", MagicMock(side_effect=error)
+    )
+
+    assert submit_command("payu run -i 2", tmp_path) is False
+
+    out = capsys.readouterr().out
+    assert "!!! Failed to execute 'payu run -i 2' !!!" in out
+    assert "some stderr" in out
+    assert "some stdout" in out

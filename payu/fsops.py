@@ -450,6 +450,9 @@ def resolve_file_path_with_symlink(file_path: Path, control_path: Path, symlink_
     when possible, e.g. archive/pbs_logs/double_gyre.o181113888.
     Falls back to the original absolute path if it isn't under the symlink target.
     """
+    if file_path.is_relative_to(control_path):
+        return str(file_path.relative_to(control_path))
+    
     link = control_path / symlink_name
     if not link.is_symlink():
         return str(file_path)

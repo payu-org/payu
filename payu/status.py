@@ -25,7 +25,7 @@ LINE_WIDTH = 40
 
 RERUN_HELP = (
     "To see the commands for rerunning failed jobs, use:\n"
-    "    payu status --rerun-commands"
+    "    payu status --rerun-fails"
 )
 
 def find_file_match(pattern: str, path: Path) -> Optional[Path]:
@@ -563,7 +563,7 @@ def update_postscript_job_file(data, scheduler, job_file, stdout, stderr):
     return data
 
 
-def filter_failed_jobs(data: dict[str, Any], filter_types: list[str] | None = None) -> dict[str, Any]:
+def filter_failed_jobs(data: dict[str, Any], job_types: list[str] | None = None) -> dict[str, Any]:
     """
     Filter the job information to only include the failed jobs. 
     If a job type is specified, filter by that type. Otherwise, include all job types.
@@ -573,18 +573,20 @@ def filter_failed_jobs(data: dict[str, Any], filter_types: list[str] | None = No
         return data  # No runs to filter
 
     # If no job_types specified, default to show all job types
-    if filter_types is None:
-        filter_types = ["run", "collate", "postscript", "sync"]
+    if job_types is None:
+        job_types = ["run", "collate", "postscript", "sync"]
 
     filtered_runs = {}
 
     for run_number, jobs in runs.items():
         for job_type, job_list in jobs.items():
-            if job_type not in filter_types:
+            if job_type not in job_types:
                 continue
-            for job_info in job_list:
-                if job_info.get("exit_status", 0) != 0:
-                    filtered_runs.setdefault(run_number, {}).setdefault(job_type, []).append(job_info)
+
+            # Only check whether the latest job failed
+            job_info = job_list[-1]
+            if job_info.get("exit_status", 0) != 0:
+                filtered_runs.setdefault(run_number, {}).setdefault(job_type, []).append(job_info)
 
     data["runs"] = filtered_runs
     return data
@@ -612,7 +614,10 @@ def display_failed_jobs(data: dict[str, Any], control_path: Path) -> None:
             for job_info in job_list:
                 # shorten the log path if symlink is related
                 stdout_file = job_info.get("stdout_file")
-                log_path = resolve_file_path_with_symlink(Path(stdout_file), control_path)
+                if stdout_file is None:
+                    log_path = "No stdout file"
+                else:
+                    log_path = resolve_file_path_with_symlink(Path(stdout_file), control_path)
 
                 print(
                     f"{str(run_number):<{run_num_width}} | "

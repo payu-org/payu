@@ -9,7 +9,6 @@ from pathlib import Path
 import questionary
 import subprocess
 import shutil
-import sys
 import os
 from prompt_toolkit.completion import PathCompleter
 from importlib.resources import files
@@ -17,38 +16,14 @@ from importlib.resources import files
 from payu.branch import clone, validate_repo_url
 import payu.subcommands.args as args
 import payu.errors as errors
-
-accessible_style = questionary.Style([
-    # Question
-    ("question", "bold"),
-
-    # Input text
-    ("text", "fg: default bold"),
-
-    # Answer
-    ("answer", "fg: default"),
-
-    # Pointer
-    ("pointer", "fg: default bold"),
-
-    # Highlighted (selected in list)
-    ("highlighted", "italic bold"),
-
-    # --- Autocomplete dropdown ---
-    ("completion-menu.completion", "bg: default fg: default italic"),
-    ("completion-menu.completion.current", "bg: default fg: default bold"),
-
-    # --- Validation error ---
-    ("validation-toolbar", "reverse bold"),
-])
-
-custom_qmark = ">>"
+from payu.subcommands.prompts import (
+    accessible_style,
+    custom_qmark,
+    qprint,
+    safe_ask as _safe_ask,
+)
 
 example_url_msg = "(e.g., https://github.com/payu-org/bowl1.git, or /path/to/local/experiment"
-
-def qprint(message):
-    """Helper function to print messages in a consistent style."""
-    questionary.print(message, style="bold")
 
 def print_restart_number_message():
     print(
@@ -271,18 +246,8 @@ def show_flowchart():
         print(f"-- Error showing flowchart: {e} --")
 
 def safe_ask(question_obj):
-    """ A helper function to safely ask a question and handle KeyboardInterrupt. """
-    try:
-        while True:
-            answer = question_obj.ask()
-            if answer is None:
-                sys.exit(0)
-            if answer == "?":
-                show_flowchart()
-                continue
-            return answer
-    except KeyboardInterrupt:
-        sys.exit(0)
+    """Ask a question, showing the flowchart if the user answers "?"."""
+    return _safe_ask(question_obj, help_handler=show_flowchart)
 
 def ask_for_repo_url():
     """Ask the user for the repository URL they want to clone."""
