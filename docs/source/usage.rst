@@ -382,6 +382,59 @@ This also supports JSON output for script usage, for example::
 
    payu status --paths --json
 
+.. _usage-failed-jobs:
+
+Failed jobs
+-----------
+
+To list failed jobs, please use the ``--failed`` flag::
+
+   payu status --failed
+
+This checks for all job types across all runs, unless a run number is given with ``-n``, and
+displays a table of the failed jobs with the paths to their scheduler error
+logs. For example::
+
+   ========================================
+   Run   | Job type     | Error log
+   ----------------------------------------
+   4     | Postscript   | archive/pbs_logs/double_gyre.o11111
+   ----------------------------------------
+   37    | Collate      | double_gyre_c.o22222
+   ----------------------------------------
+   38    | Collate      | double_gyre_c.o33333
+   ========================================
+
+To only show failed jobs of selected types, use the ``--type`` flag, for
+example::
+
+   payu status --failed --type run sync
+
+
+Rerunning failed jobs
+^^^^^^^^^^^^^^^^^^^^^
+
+To start a wizard that guides you through resubmitting failed jobs, use the
+``--rerun-failed`` flag::
+
+   payu status --rerun-failed [--type <job_type>] [-n <run_number>]
+
+The wizard shows the command used to rerun each failed job, for
+example ``payu collate -i 2`` for the ``collate`` job of run 2, and asks you
+to enter one of:
+
+* ``y`` - submit the command from the control directory
+* ``n`` - skip this job
+* ``e`` - edit the command before submitting it
+
+When the wizard finishes, it prints the number of submitted, skipped and failed commands.
+The ``--type`` flag can be used to filter down the job types and the ``-n`` flag to restrict 
+to a specific run number.
+You may add the ``--yes`` flag to skip the wizard and submit all commands to 
+rerun failed jobs::
+
+   payu status --rerun-failed --yes
+
 Cleaning up 
 ===========
 

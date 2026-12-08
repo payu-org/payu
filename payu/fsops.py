@@ -443,3 +443,22 @@ def str_to_bool(value):
         raise ValueError(f"Input is not acceptable. Please use 'True' or 'False' or '1' or '0'.")
     
 
+
+def resolve_file_path_with_symlink(file_path: Path, control_path: Path, symlink_name: str = "archive") -> str:
+    """
+    Show file_path relative to the control directory, going through the archive symlink
+    when possible, e.g. archive/pbs_logs/double_gyre.o181113888.
+    Falls back to the original absolute path if it isn't under the symlink target.
+    """
+    if file_path.is_relative_to(control_path):
+        return str(file_path.relative_to(control_path))
+    
+    link = control_path / symlink_name
+    if not link.is_symlink():
+        return str(file_path)
+
+    target = link.resolve()
+
+    if file_path.is_relative_to(target):
+        return str( symlink_name / file_path.relative_to(target))
+    return str(file_path)

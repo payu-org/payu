@@ -72,6 +72,49 @@ show_expt_paths = {
 }
 
 
+# Show failed jobs
+show_failed_jobs = {
+    'flags': ('--failed',),
+    'parameters': {
+        'action':   'store_true',
+        'dest':     'show_failed_jobs',
+        'help':     'Display failed jobs as a table in the payu status output'
+    }
+}
+
+# Start the wizard of submitting commands to rerun failed jobs
+rerun = {
+    'flags': ('--rerun-failed',),
+    'parameters': {
+        'action':   'store_true',
+        'dest':     'rerun',
+        'help':     'Start a wizard to submit commands to rerun failed jobs'
+    }
+}
+
+assume_yes = {
+    'flags': ('--yes',),
+    'parameters': {
+        'action':   'store_true',
+        'dest':     'assume_yes',
+        'help':     'Automatically submit all commands to rerun failed jobs without prompting for confirmation'
+    }
+}
+
+
+
+# Show specific types of failed jobs
+job_types = {
+    'flags': ('--type',),
+    'parameters': {
+        'action':   'extend',
+        'dest':     'job_types',
+        'nargs':    '+',
+        'choices':  ['run', 'collate', 'postscript', 'sync', 'catalog'],
+        'help':     'Show failed jobs of the selected types, e.g., `payu status --type run sync`',
+    }
+}
+
 hard_sweep = {
     'flags': ('--hard',),
     'parameters': {
