@@ -13,8 +13,9 @@ from payu.schedulers import pbs
 from payu.schedulers import index as scheduler_index
 from payu.schedulers.pbs import PBS
 import payu.errors as errors
-from payu.subcommands import run_cmd, collate_cmd, sync_cmd
+from payu.subcommands import run_cmd, collate_cmd, sync_cmd, catalog_cmd
 from payu.schedulers.pbs import SCRIPT_TEMPLATE
+from payu.fsops import resolve_script_template
 
 from .common import cd
 from .common import tmpdir, ctrldir, labdir, payudir, archive_dir
@@ -642,16 +643,13 @@ def test_validate_memory_with_queue_limits_format(mock_get_queue_node_shape, pbs
 
 
 @patch("payu.cli.submit_job")
-@patch("payu.subcommands.run_cmd.check_script_template_tracked", return_value=True)
-@patch("payu.subcommands.collate_cmd.check_script_template_tracked", return_value=True)
 @pytest.mark.parametrize("cli_template, config_template, expected_template", [
     (USER_TEMPLATE, CONFIG_TEMPLATE, USER_TEMPLATE),
     (USER_TEMPLATE, None, USER_TEMPLATE),
     (None, CONFIG_TEMPLATE, CONFIG_TEMPLATE),
     (None, None, SCRIPT_TEMPLATE),
 ])
-def test_script_template_propagate_to_collate(mock_script_check_collate, 
-                            mock_script_check_run, 
+def test_script_template_propagate_to_collate( 
                             mock_cli_submit, 
                             monkeypatch,
                             cli_template, config_template, expected_template):
@@ -674,32 +672,39 @@ def test_script_template_propagate_to_collate(mock_script_check_collate,
                 n_runs=1, lab_path=None, script_template=cli_template)
 
     # Confirm that the cli.submit_job is called with TEMPLATE inside the pbs_vars
-    pbs_vars = mock_cli_submit.call_args.args[2]
-    assert pbs_vars.get('PAYU_JOB_SCRIPT_TEMPLATE', SCRIPT_TEMPLATE) == expected_template
-    assert mock_script_check_run.is_called_once()
+    run_pbs_vars = mock_cli_submit.call_args.args[2]
+    run_template = run_pbs_vars.get("PAYU_JOB_SCRIPT_TEMPLATE")
+
+    if cli_template is not None:
+        assert Path(run_template) == Path(cli_template)
+    else:
+        assert run_template is None
 
     # Inside the run job: mock the environment variable
-    if "PAYU_JOB_SCRIPT_TEMPLATE" in pbs_vars:
+    if "PAYU_JOB_SCRIPT_TEMPLATE" in run_pbs_vars:
         monkeypatch.setenv("PAYU_JOB_SCRIPT_TEMPLATE",
-                        pbs_vars["PAYU_JOB_SCRIPT_TEMPLATE"])
+                        run_pbs_vars["PAYU_JOB_SCRIPT_TEMPLATE"])
 
-    # Collate is submitted inside this run job
-    mock_cli_submit.reset_mock()
-    with patch.object(collate_cmd, "Laboratory"), \
-            patch.object(collate_cmd, "Experiment"), \
-            patch.object(collate_cmd, "read_config",
-                        return_value=dict(job_config)):
-        collate_cmd.submit_collate(1, depends_on="123.gadi-pbs", config={"sync": {}})
+    # Collate/sync/catalog is submitted inside this run job
+    for module, submit in [(collate_cmd, collate_cmd.submit_collate),
+                           (sync_cmd, sync_cmd.submit_sync),
+                           (catalog_cmd, catalog_cmd.submit_catalog)]:
+        mock_cli_submit.reset_mock()
+        with patch.object(module, "Laboratory"), \
+            patch.object(module, "Experiment"),\
+            patch.object(module, "read_config", return_value=dict(job_config)):
+            submit(1, depends_on="123.gadi-pbs", config={"catalog": {}})
 
-    # Check that cli.submit_job is called with the USER_TEMPLATE inside the pbs_vars
-    pbs_vars = mock_cli_submit.call_args.args[2]
-    assert pbs_vars.get('PAYU_JOB_SCRIPT_TEMPLATE', SCRIPT_TEMPLATE) == expected_template
+        # Check that cli.submit_job is called with the USER_TEMPLATE inside the pbs_vars
+        subsequent_pbs_vars = mock_cli_submit.call_args.args[2]
+        pbs_var_template = subsequent_pbs_vars.get('PAYU_JOB_SCRIPT_TEMPLATE', None)
+        resolved_template = resolve_script_template(pbs_var_template, job_config)
+        
+        if resolved_template is not None:
+            assert resolved_template == expected_template
+        else:
+            assert SCRIPT_TEMPLATE == expected_template
 
-    # Confirm that the check_script_template_tracked is called for collate
-    if expected_template != SCRIPT_TEMPLATE:
-        assert mock_script_check_collate.is_called_once() 
-    else:
-        mock_script_check_collate.assert_not_called()
 
 @patch("payu.schedulers.pbs.hpcpy.client.pbs.PBSClient")
 @patch("payu.schedulers.pbs.check_exe_path", side_effect=lambda x, y: y)

@@ -11,7 +11,6 @@ from unittest.mock import patch, MagicMock
 
 from payu.branch import add_new_key_to_config, check_restart, switch_symlink, check_existing_restart_in_archive
 from payu.branch import checkout_branch, clone, list_branches, DEFAULT_PARENT_STRING
-from payu.branch import check_script_template_tracked, SCRIPT_TEMPLATE_TRACKING_MESSAGE
 from payu.metadata import PARENT_UUID_FIELD, PARENT_HASH_FIELD
 from payu.metadata import no_archive_msg
 from payu.fsops import read_config
@@ -1091,36 +1090,3 @@ def test_check_tree_in_url(monkeypatch):
 
     with pytest.raises(errors.PayuBranchError, match=f'Branch "new_branch" not found in repository {base_url}'):
         clone_cmd.check_tree_in_url(base_url+"/tree/new_branch")
-
-
-def test_check_script_template_tracked(capsys, caplog):
-    """Test the message printed for tracked and untracked script templates."""
-
-    repo = setup_control_repository()
-
-    # Create and commit a tracked script template
-    tracked_template = ctrldir / "custom_template.sh"
-    tracked_template.write_text("# Custom PBS job template")
-
-    repo.index.add(["custom_template.sh"])
-    repo.index.commit("Add custom job script template")
-
-    # Create an untracked script template
-    untracked_template = ctrldir / "untracked_template.sh"
-    untracked_template.write_text("# Untracked PBS job template")
-
-    # Test tracked script template
-    with caplog.at_level(logging.INFO):
-        check_script_template_tracked(tracked_template, ctrldir / "config.yaml")
-
-    assert caplog.messages == [
-        f"Using custom job script template: {tracked_template}."
-    ]
-
-    # Test untracked script template
-    caplog.clear()
-    with caplog.at_level(logging.INFO):
-        check_script_template_tracked(untracked_template, ctrldir / "config.yaml")
-
-    assert (f"Using custom job script template: {untracked_template}.") in caplog.messages
-    assert SCRIPT_TEMPLATE_TRACKING_MESSAGE in caplog.text

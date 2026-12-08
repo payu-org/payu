@@ -9,7 +9,7 @@ from payu import cli
 from payu.experiment import Experiment
 from payu.laboratory import Laboratory
 import payu.subcommands.args as args
-from payu import fsops
+from payu.fsops import read_config
 import payu.errors as errors
 
 title = 'catalog'
@@ -17,7 +17,7 @@ parameters = {'description': 'Generate an intake-esm datastore catalog for the '
                               'experiment output'}
 
 arguments = [args.model, args.config, args.initial, args.laboratory,
-             args.dir_path, args.dry_run]
+             args.dir_path, args.dry_run, args.script_template]
 
 def submit_catalog(counter, depends_on=None, config=None):
     """ Submit the catalog job by calling runcmd.
@@ -35,13 +35,15 @@ def submit_catalog(counter, depends_on=None, config=None):
 
 
 def runcmd(model_type=None, config_path=None, init_run=None, lab_path=None, dir_path=None, 
-           dry_run=False, depends_on=None):
+           dry_run=False, depends_on=None, script_template=None):
 
-    pbs_config = fsops.read_config(config_path)
+    pbs_config = read_config(config_path)
 
     pbs_vars = cli.set_env_vars(init_run=init_run,
                                 lab_path=lab_path,
-                                dir_path=dir_path)
+                                dir_path=dir_path,
+                                script_template=script_template,
+                                )
 
     catalog_config = pbs_config.get('catalog', {})
 
