@@ -596,10 +596,10 @@ Miscellaneous
    ``runcmd`` (*Default:* ``mpirun``)
       Specify command to invoke MPI executables.
 
-   ``modulepath``
+   ``modulepath`` (**Deprecated**, see :ref:`configuring-modules` instead)
       Set path for environment module to find and load MPI module.
 
-   ``module``
+   ``module`` (**Deprecated**, see :ref:`configuring-modules` instead)
       Override default MPI module version. Default is determined dynamically
       by inspecting the model executables. 
 

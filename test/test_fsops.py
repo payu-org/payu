@@ -6,9 +6,10 @@ from pathlib import Path
 
 # import payu packages
 from payu.fsops import atomic_write_file, movetree, list_sorted_archive_dirs, get_size, resolve_script_template
+from payu.fsops import read_config
 
 # import some common variables for testing
-from .common import tmpdir, testdir, labdir, archive_dir, make_all_files
+from .common import tmpdir, testdir, labdir, archive_dir, make_all_files, write_config
 
 @pytest.fixture
 def write_dir_with_size():
@@ -230,3 +231,50 @@ def test_resolve_script_template(monkeypatch, cli_value, env_value, config, expe
         monkeypatch.setenv("PAYU_JOB_SCRIPT_TEMPLATE", env_value)
 
     assert resolve_script_template(cli_value, config) == expected
+
+@pytest.mark.parametrize(
+    "modules, mpi_field, expected_modules",
+    [
+        (
+            {"use": ["/g/data/vk83/modules"], "load": ["netcdf/4.9.2"]},
+            {"modulepath": ["/g/data/vk83/prerelease/modules"], "module": "openmpi/4.1.4"},
+            {
+                "use": ["/g/data/vk83/modules", "/g/data/vk83/prerelease/modules"],
+                "load": ["netcdf/4.9.2", "openmpi/4.1.4"],
+            },
+        ),
+        (
+            {"use": ["/g/data/vk83/modules"]},
+            {"module": "openmpi/4.1.4"},
+            {
+                "use": ["/g/data/vk83/modules"],
+                "load": ["openmpi/4.1.4"],
+            },
+        ),
+        (
+            {},
+            {
+                "modulepath": ["/g/data/vk83/modules"],
+                "module": "openmpi/4.1.4",
+            },
+            {
+                "use": ["/g/data/vk83/modules"],
+                "load": ["openmpi/4.1.4"],
+            },
+        ),
+    ],
+)
+def test_read_config_legacy_mpi(
+    tmp_path, modules, mpi_field, expected_modules
+):
+    """Legacy modules and MPI configuration options are migrated."""
+    config = {"modules": modules, "mpi": mpi_field}
+
+    if not modules:
+        config.pop("modules")
+
+    write_config(config, tmp_path / "config.yaml")
+
+    result = read_config(tmp_path / "config.yaml")
+
+    assert result["modules"] == expected_modules
