@@ -515,6 +515,7 @@ class PBS(Scheduler):
                       module_purge = True,
                       module_use = module_use_paths,
                       modules = ['pbs'] + (module_names if module_names else []),
+                      auto_clean = False,
                       )
 
         return job_or_cmd

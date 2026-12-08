@@ -137,6 +137,15 @@ def read_config(config_fname=None):
         modules_config = {'load': modules_config}
     config['modules'] = modules_config
 
+    # Transform legacy mpi modulepath and mpu module version
+    mpi_config = config.get('mpi', {})
+    mpi_modulepath = mpi_config.pop('modulepath', None)
+    mpi_version = mpi_config.pop('module', None)
+    if mpi_modulepath:
+        config["modules"].setdefault("use", []).extend(mpi_modulepath)
+    if mpi_version:
+        config['modules'].setdefault('load', []).append(mpi_version)
+
     # Transform submodels dict (keyed by name) into list format
     submodels_config = config.get('submodels')
     if isinstance(submodels_config, dict):
