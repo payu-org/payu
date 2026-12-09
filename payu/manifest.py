@@ -331,26 +331,31 @@ class Manifest(object):
         # Load all available manifests
         self.load_manifests()
 
-    def check_previous_manifests_stale(self, previous_manifest, mf):
+    def check_previous_manifests_stale(self, mf):
         """Check if each manifests file is older than any exe/input/restart file list inside the manifest."""
         # If reproduce flag is True, we check the hashes anyway
         if self.reproduce[mf]:
             return True
 
-        manifest_path = previous_manifest.path
-        
+        current, previous = self.manifests[mf], self.previous_manifests[mf]
+
         # If the manifest file does not exist, it is considered stale so we can generate one.
-        if (len(previous_manifest) == 0 or 
-            not os.path.exists(manifest_path)):
+        if len(previous) == 0 or not os.path.exists(previous.path):
             return True    
 
+        # Make sure that the current and previous manifests have the same filepaths
+        # In case a file is removed/added as input/exe/restart
+        if (current.data != previous.data or
+            any(current.fullpath(f) != previous.fullpath(f) for f in current.data)):
+            return True
+
         # Get the modification time of the manifest file
-        manifest_mtime = os.path.getmtime(manifest_path)
+        manifest_mtime = os.path.getmtime(previous.path)
 
         # If any file is not found, or file is newer, 
         # then we need to update the manifest, so return True
-        for filepath in previous_manifest.data:
-            fullpath = previous_manifest.fullpath(filepath)
+        for filepath in previous.data:
+            fullpath = current.fullpath(filepath)
             if not os.path.exists(fullpath) or os.path.getmtime(fullpath) > manifest_mtime:
                 return True
 
@@ -359,7 +364,7 @@ class Manifest(object):
     def check_manifests(self):
         for mf in self.manifests:
             # If the previous manifest is up-to-date, skip checking hashes, unless reproduce is True
-            if not self.check_previous_manifests_stale(self.previous_manifests[mf], mf):
+            if not self.check_previous_manifests_stale(mf):
                 print(f"Manifest {mf} is up to date, skip checking hashes.")
                 self.manifests[mf] = self.previous_manifests[mf]
                 continue

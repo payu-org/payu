@@ -556,16 +556,19 @@ def stale_check_setup(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     manifest = Manifest(config={}, reproduce=False)
 
-    # Creat an input file whose hash will be stored in the previous manifest
+    # Create an input file whose hash will be stored in the previous manifest
     input_file1 = tmp_path / 'input1.bin'
     input_file2 = tmp_path / 'input2.bin'
     previous = manifest.previous_manifests['input']
+    current = manifest.manifests['input']
 
     for f in [input_file1, input_file2]:
         f.write_text(f'input data {f.name}')
         previous.add_filepath(f.name, str(f), hashes=['binhash'])
+        current.add_filepath(f.name, str(f), hashes=['binhash'])
 
     previous.add(filepaths=list(previous.data), hashfn='binhash', force=True)
+    current.add(filepaths=list(current.data), hashfn='binhash', force=True)
     previous.dump()
 
     return manifest, previous, input_file1
@@ -573,23 +576,23 @@ def stale_check_setup(tmp_path, monkeypatch):
 def test_check_previous_manifests_stale_up_to_date(stale_check_setup):
     """When the manifest file is created after all files listed inside, 
     check_previous_manifests_stale should return False"""
-    manifest, previous, _ = stale_check_setup
+    manifest, _, _ = stale_check_setup
 
-    assert manifest.check_previous_manifests_stale(previous, 'input') is False
+    assert manifest.check_previous_manifests_stale('input') is False
 
 def test_check_previous_manifests_stale_reproduce_true(stale_check_setup):
     """When the reproduce flag is set to True, check_previous_manifests_stale should return True"""
-    manifest, previous, _ = stale_check_setup
+    manifest, _, _ = stale_check_setup
     manifest.reproduce['input'] = True
 
-    assert manifest.check_previous_manifests_stale(previous, 'input') is True
+    assert manifest.check_previous_manifests_stale('input') is True
 
 
 def test_check_previous_manifests_stale_empty_manifest(stale_check_setup):
     """When the previous manifest is empty, check_previous_manifests_stale should return True"""
     manifest, _, _ = stale_check_setup
     # Restart is empty, so should be stale
-    assert manifest.check_previous_manifests_stale(manifest.previous_manifests['restart'], 'restart') is True
+    assert manifest.check_previous_manifests_stale('restart') is True
 
 
 @pytest.mark.parametrize("missing_file_scenario", ["missing_previous_manifest", "missing_input_file"])
@@ -603,7 +606,7 @@ def test_check_previous_manifests_stale_file_missing(stale_check_setup, missing_
     else:
         os.remove(previous.path)
 
-    assert manifest.check_previous_manifests_stale(previous, 'input') is True
+    assert manifest.check_previous_manifests_stale('input') is True
 
 
 def test_check_previous_manifests_stale_file_newer(stale_check_setup):
@@ -615,7 +618,21 @@ def test_check_previous_manifests_stale_file_newer(stale_check_setup):
     manifest_modified_time = os.path.getmtime(previous.path)
     os.utime(input_file1, (manifest_modified_time + 10, manifest_modified_time + 10))
 
-    assert manifest.check_previous_manifests_stale(previous, 'input') is True
+    assert manifest.check_previous_manifests_stale('input') is True
 
 
+@pytest.mark.parametrize("data_mismatch_scenario", ["file_added", "file_removed"])
+def test_check_previous_manifests_stale_data_mismatch(stale_check_setup, data_mismatch_scenario, tmp_path):
+    """When a file is removed/added into the file list, check_previous_manifests_stale should return True"""
+    manifest, _, input_file1 = stale_check_setup
 
+    if data_mismatch_scenario == "file_added":
+        # Add a new file to the current manifest
+        input_file3 = tmp_path / 'input3.bin'
+        input_file3.write_text('input data input3.bin')
+        manifest.manifests['input'].add_filepath(input_file3.name, str(input_file3), hashes=['binhash'])
+    else:
+        # Remove a file from the current manifest
+        manifest.manifests['input'].data.pop(input_file1.name, None)
+
+    assert manifest.check_previous_manifests_stale('input') is True
