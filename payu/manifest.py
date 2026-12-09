@@ -334,9 +334,6 @@ class Manifest(object):
     def check_previous_manifests_stale(self, mf):
         """Check if each manifests file is older than any exe/input/restart file list inside the manifest."""
         # If reproduce flag is True, we check the hashes anyway
-        if self.reproduce[mf]:
-            return True
-
         current, previous = self.manifests[mf], self.previous_manifests[mf]
 
         # If the manifest file does not exist, it is considered stale so we can generate one.
