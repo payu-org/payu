@@ -331,9 +331,40 @@ class Manifest(object):
         # Load all available manifests
         self.load_manifests()
 
+    def check_previous_manifests_stale(self, previous_manifest, mf):
+        """Check if each manifests file is older than any exe/input/restart file list inside the manifest."""
+        # If reproduce flag is True, we check the hashes anyway
+        if self.reproduce[mf]:
+            return True
+
+        manifest_path = previous_manifest.path
+        
+        # If the manifest file does not exist, it is considered stale so we can generate one.
+        if (len(previous_manifest) == 0 or 
+            not os.path.exists(manifest_path)):
+            return True    
+
+        # Get the modification time of the manifest file
+        manifest_mtime = os.path.getmtime(manifest_path)
+
+        # If any file is not found, or file is newer, 
+        # then we need to update the manifest, so return True
+        for filepath in previous_manifest.data:
+            fullpath = previous_manifest.fullpath(filepath)
+            if not os.path.exists(fullpath) or os.path.getmtime(fullpath) > manifest_mtime:
+                return True
+
+        return False
+
     def check_manifests(self):
-        print("Checking exe, input and restart manifests")
         for mf in self.manifests:
+            # If the previous manifest is up-to-date, skip checking hashes, unless reproduce is True
+            if not self.check_previous_manifests_stale(self.previous_manifests[mf], mf):
+                print(f"Manifest {mf} is up to date, skip checking hashes.")
+                self.manifests[mf] = self.previous_manifests[mf]
+                continue
+
+            print(f"Checking {mf} manifests")
             # Calculate hashes in manifests
             self.manifests[mf].calculate_fast(self.previous_manifests[mf])
 
