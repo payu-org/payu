@@ -297,7 +297,7 @@ def fms_collate(model):
     ncpusperprocess = int(cpucount/nprocesses)
 
     if ncpusperprocess == 1 and mpi:
-        print("Warning: running collate with mpirun on a single processor")
+        warnings.warn("Running collate with mpirun on a single processor")
 
     pool = multiprocessing.Pool(processes=nprocesses)
 

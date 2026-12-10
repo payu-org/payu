@@ -635,8 +635,8 @@ class Experiment(object):
             # DEPRECATED: confusing and a duplication of flags config
             if 'mpirun' in self.config:
                 mpi_flags = self.config.get('mpirun')
-                print('payu: warning: mpirun config option is deprecated.'
-                      '  Use mpi: flags option instead')
+                warnings.warn('payu: warning: mpirun config option is deprecated.'
+                              '    Use mpi: flags option instead.')
             else:
                 mpi_flags = []
 
@@ -1321,7 +1321,7 @@ class Experiment(object):
             if restart_history:
                 config_info += f' and restart history of {restart_history}'
 
-            print(f'payu: warning: Current {config_info} would result in '
+            warnings.warn(f'payu: warning: Current {config_info} would result in '
                   'following restarts being pruned: '
                   f'{" ".join(restarts_to_prune)}\n'
                   'If this is expected, use --force-prune-restarts flag at '
@@ -1329,7 +1329,7 @@ class Experiment(object):
                   '     payu run --force-prune-restarts, or\n'
                   '     payu archive --force-prune-restarts\n'
                   'Otherwise, no restarts will be pruned')
-
+            
             # Return empty list to prevent restarts being pruned
             restarts_to_prune = []
 
