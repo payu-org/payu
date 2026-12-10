@@ -487,7 +487,8 @@ def test_get_parent_branch_time_supressed(capsys):
     assert msg in capsys.readouterr().out
 
 
-def test_repeat_runs_archive(setup_test_dir, capsys):
+@patch('payu.envmod.check_for_mpirun')
+def test_repeat_runs_archive(mock_check_for_mpirun, setup_test_dir, capsys):
     """Test that when repeat is set to True, archive runs successfully"""
     write_config(config)
     make_all_files()
@@ -495,7 +496,7 @@ def test_repeat_runs_archive(setup_test_dir, capsys):
 
     with cd(ctrldir):
         lab = payu.laboratory.Laboratory(lab_path=str(labdir))
-        expt = payu.experiment.Experiment(lab, repeat=True, mpi_check=False)
+        expt = payu.experiment.Experiment(lab, repeat=True)
 
         # Remove the workdir created in setup_test_dir, 
         # so expt.setup can create the correct symlink

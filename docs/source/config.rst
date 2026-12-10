@@ -672,12 +672,9 @@ Miscellaneous
    Therefore, all required modules and module directories
    must be explicitly specified in a configuration.
 
-   Before submitting a job, payu checks that the ``mpirun`` command is found
-   in a ``$PATH`` directory added by the listed modules. 
-   Otherwise, a ``PayuConfigError`` will be raised. 
-   To skip this check, use the ``--mpicheck-off`` flag with
-   ``payu run`` or ``payu setup``.
-
+   Before submitting a job, payu checks whether the MPI launch command (``mpirun`` by default) 
+   is available in any of the PATH directories added by the listed modules or in the default $PATH.
+   If no executable can be found, a ``PayuConfigError`` is raised.
 
 
 .. _config-script-template:

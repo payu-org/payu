@@ -4,6 +4,7 @@ import stat
 from pathlib import Path
 import re
 import shutil
+from unittest.mock import patch
 
 from ruamel.yaml import YAML
 yaml = YAML()
@@ -109,14 +110,14 @@ def sweep_work(hard_sweep=False):
                    lab_path=str(labdir),
                    metadata_off=False)
 
-
-def payu_setup(model_type=None,
+@patch('payu.envmod.check_for_mpirun')
+def payu_setup(mock_check_for_mpirun,
+               model_type=None,
                config_path=None,
                lab_path=None,
                reproduce=None,
                sweep=True,
-               force=False,
-               metadata_off=False):
+               force=False):
     """
     Wrapper around original setup command to provide default arguments
     and run in ctrldir
@@ -133,8 +134,7 @@ def payu_setup(model_type=None,
                            lab_path,
                            reproduce,
                            force,
-                           metadata_off=False,
-                           mpi_check=False)
+                           metadata_off=False)
 
 
 def write_config(config, path=config_path):

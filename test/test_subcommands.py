@@ -4,12 +4,11 @@ import pytest
 from payu.subcommands import collate_cmd, postscript_cmd, sync_cmd
 
 
-def mock_experiment(lab, mpi_check=False):
+def mock_experiment(lab):
     """ A mock experiment object with return values for counters and set_userscript_env_vars """
     experiment = MagicMock()
     experiment.scheduler_name = "pbs"
     experiment.set_userscript_env_vars.return_value = {}
-    experiment.mpi_check = mpi_check
 
     return experiment
 

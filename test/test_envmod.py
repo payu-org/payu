@@ -157,9 +157,9 @@ def test_get_modules_and_paths_parses_output(mock_check_output):
     # Check that the command passed to subprocess.check_output is correct
     args, kwargs = mock_check_output.call_args
     bash_cmd = args[0]
-    assert bash_cmd[:3] == ['/bin/bash', '-l', '-c']
-    assert bash_cmd[3].startswith('module load openmpi/4.1.5 >/dev/null && ')
-    assert 'printf' in bash_cmd[3]
+    assert bash_cmd[:2] == ['/bin/bash', '-c']
+    assert bash_cmd[2].startswith('module load openmpi/4.1.5 >/dev/null && ')
+    assert 'printf' in bash_cmd[2]
     assert kwargs.get('text') is True
 
     # Check that the returned sets contain the expected modules and paths

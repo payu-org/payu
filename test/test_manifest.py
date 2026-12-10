@@ -2,6 +2,7 @@ import copy
 from pathlib import Path
 import pytest
 import shutil
+from unittest.mock import patch
 
 import payu
 import payu.models.test
@@ -430,8 +431,8 @@ def test_get_all_previous_fullpaths():
 
     assert(set(files) == set(allfiles))
 
-
-def test_get_hashes():
+@patch('payu.envmod.check_for_mpirun')
+def test_get_hashes(mock_check_for_mpirun):
 
     make_all_files()
     make_config_files()
@@ -445,7 +446,7 @@ def test_get_hashes():
 
     with cd(ctrldir):
         lab = payu.laboratory.Laboratory(lab_path=str(labdir))
-        expt = payu.experiment.Experiment(lab, reproduce=False, mpi_check=False)
+        expt = payu.experiment.Experiment(lab, reproduce=False)
         expt.setup()
         hashes = expt.manifest.manifests['input'].get_hashes('md5')
 
