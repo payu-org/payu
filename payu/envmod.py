@@ -8,6 +8,7 @@
 import os
 import shlex
 import subprocess
+import warnings
 
 # Python 2.6 subprocess.check_output support
 if not hasattr(subprocess, 'check_output'):
@@ -46,8 +47,8 @@ def setup(basepath=DEFAULT_BASEPATH, verbose=True):
 
     # Abort if MODULESHOME does not exist
     if not os.path.isdir(moduleshome):
-        print('payu: warning: MODULESHOME does not exist; disabling '
-              'environment modules.')
+        warnings.warn("MODULESHOME does not exist; disabling "
+                      "environment modules.")
         try:
             del(os.environ['MODULESHOME'])
         except KeyError:

@@ -635,8 +635,8 @@ class Experiment(object):
             # DEPRECATED: confusing and a duplication of flags config
             if 'mpirun' in self.config:
                 mpi_flags = self.config.get('mpirun')
-                warnings.warn('payu: warning: mpirun config option is deprecated.'
-                              '    Use mpi: flags option instead.')
+                warnings.warn('mpirun config option is deprecated.'
+                              'Use mpi: flags option instead.')
             else:
                 mpi_flags = []
 
