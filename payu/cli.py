@@ -124,8 +124,8 @@ def get_model_type(model_type, config):
     # If there is still no model type, try the parent directory
     if not model_type:
         model_type = os.path.basename(os.path.abspath(os.pardir))
-        print('payu: warning: Assuming model is {0} based on parent directory '
-              'name.'.format(model_type))
+        warnings.warn(f"Assuming model is {model_type} based on "
+                      "parent directory name.")
 
     if model_type not in supported_models:
         raise errors.PayuConfigError(f'Unknown model {model_type}')

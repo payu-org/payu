@@ -9,6 +9,7 @@
 
 import os
 import shutil
+import warnings
 
 from payu.models.model import Model
 
@@ -29,7 +30,7 @@ class Qgcm(Model):
 
         if 'mpthreads' in config:
             self.ompthreads = config.get('mpthreads')
-            print('payu: warning: mpthreads is deprecated; use ompthreads.')
+            warnings.warn("mpthreads is deprecated; use ompthreads.")
         else:
             self.ompthreads.get('ompthreads', 1)
 

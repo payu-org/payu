@@ -98,8 +98,7 @@ def read_config(config_fname=None):
             config = {}
     except IOError as exc:
         if exc.errno == errno.ENOENT:
-            print('payu: warning: Configuration file {0} not found!'
-                  .format(config_fname))
+            warnings.warn(f'Configuration file {config_fname} not found!')
             config = {}
         else:
             raise
@@ -187,8 +186,8 @@ def make_symlink(src_path, lnk_path):
             raise
         elif not os.path.islink(lnk_path):
             # Warn the user, but do not interrupt the job
-            print("Warning: Cannot create symbolic link to {p}; a file named "
-                  "{f} already exists.".format(p=src_path, f=lnk_path))
+            warnings.warn(f"Cannot create symbolic link to {src_path}; a file named "
+                          f"{lnk_path} already exists.")
         else:
             # Overwrite any existing symbolic link
             if os.path.realpath(lnk_path) != src_path:
@@ -404,12 +403,10 @@ def _run_script(script_cmd: str, control_path: Path) -> None:
         _, file_ext = os.path.splitext(script_cmd)
         shell_name = EXTENSION_TO_INTERPRETER.get(file_ext, None)
         if shell_name:
-            print(
-                f'payu: warning: Assuming that {os.path.basename(script_cmd)} '
-                f'is a {os.path.basename(shell_name)} script based on the '
-                'filename extension.'
-            )
-
+            warnings.warn(
+                f'Assuming that {os.path.basename(script_cmd)} '
+                f'is a {os.path.basename(shell_name)} script based on the filename extension.')
+            
             cmd = f'{shell_name} {script_cmd}'
             _run_script(cmd, control_path)
         else:
