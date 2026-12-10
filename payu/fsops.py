@@ -98,7 +98,7 @@ def read_config(config_fname=None):
             config = {}
     except IOError as exc:
         if exc.errno == errno.ENOENT:
-            warnings.warn(f'payu: warning: Configuration file {config_fname} not found!')
+            warnings.warn(f'Configuration file {config_fname} not found!')
             config = {}
         else:
             raise
@@ -403,12 +403,10 @@ def _run_script(script_cmd: str, control_path: Path) -> None:
         _, file_ext = os.path.splitext(script_cmd)
         shell_name = EXTENSION_TO_INTERPRETER.get(file_ext, None)
         if shell_name:
-            print(
-                f'payu: warning: Assuming that {os.path.basename(script_cmd)} '
-                f'is a {os.path.basename(shell_name)} script based on the '
-                'filename extension.'
-            )
-
+            warnings.warn(
+                f'Assuming that {os.path.basename(script_cmd)} '
+                f'is a {os.path.basename(shell_name)} script based on the filename extension.')
+            
             cmd = f'{shell_name} {script_cmd}'
             _run_script(cmd, control_path)
         else:
