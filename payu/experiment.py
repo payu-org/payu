@@ -1321,7 +1321,7 @@ class Experiment(object):
             if restart_history:
                 config_info += f' and restart history of {restart_history}'
 
-            warnings.warn(f'payu: warning: Current {config_info} would result in '
+            warnings.warn(f'Current {config_info} would result in '
                   'following restarts being pruned: '
                   f'{" ".join(restarts_to_prune)}\n'
                   'If this is expected, use --force-prune-restarts flag at '
