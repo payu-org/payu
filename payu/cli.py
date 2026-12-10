@@ -134,8 +134,7 @@ def get_model_type(model_type, config):
 def set_env_vars(init_run=None, n_runs=None, lab_path=None, dir_path=None,
                  reproduce=None, force=False, force_prune_restarts=False,
                  sync_restarts=False, sync_ignore_last=False, runlog_off=False,
-                 repeat=False, script_template=None, exist_workflow=False,
-                 mpi_check=True):
+                 repeat=False, script_template=None, exist_workflow=False):
     """Construct the environment variables used by payu for resubmissions."""
     payu_env_vars = {}
 
@@ -208,8 +207,6 @@ def set_env_vars(init_run=None, n_runs=None, lab_path=None, dir_path=None,
         
     if exist_workflow:
        payu_env_vars['PAYU_EXIST_WORKFLOW'] = exist_workflow
-
-    payu_env_vars['PAYU_MPI_CHECK'] = mpi_check
 
     # Pass on stacktrace and log level to PBS as environment variables
     if os.environ.get('PAYU_STACKTRACE'):

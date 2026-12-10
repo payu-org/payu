@@ -43,7 +43,7 @@ def _quote_all(items):
 def module_available():
     """Check whether the `module` command is available in a login shell."""
     result = subprocess.run(
-        ['/bin/bash', '-l', '-c', 'type', 'module'],
+        ['/bin/bash', '-c', 'type', 'module'],
         text=True,
         check=True
     )
@@ -74,7 +74,7 @@ def get_modules_and_paths(cmd):
         "printf '%s\\0%s' \"$LOADEDMODULES\" \"$PATH\""
     )
 
-    result = subprocess.check_output(["/bin/bash", "-l", "-c", cmd], text=True)
+    result = subprocess.check_output(["/bin/bash", "-c", cmd], text=True)
     modules_str, path_str = result.split("\0", 1)
 
     return set(modules_str.strip().split(os.pathsep)) if modules_str else set(), set(path_str.strip().split(os.pathsep))
