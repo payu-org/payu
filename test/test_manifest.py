@@ -1,11 +1,15 @@
 import copy
+import os
 from pathlib import Path
+from unittest.mock import patch
 import pytest
 import shutil
+import hashlib
 
 import payu
 import payu.models.test
 import payu.errors as errors
+from payu.manifest import Manifest, MTIMESIZE_HASH, get_mtimesize_hash
 
 from .common import cd, make_random_file, get_manifests
 from .common import tmpdir, ctrldir, labdir, workdir
@@ -64,6 +68,56 @@ def teardown_module(module):
         print('removing tmp')
     except Exception as e:
         print(e)
+
+# The first few tests on get_mtimesize_hashare independent.
+def test_get_mtimesize_hash(tmp_path):
+    """Test that get_mtimesize_hash correctly computes the hash based on file size and modification time"""
+    filepath = tmp_path / "test.txt"
+    filepath.write_text("hello")
+
+    stat = os.stat(filepath)
+    expected = hashlib.md5(
+        f"{stat.st_mtime_ns}:{stat.st_size}".encode()
+    ).hexdigest()
+
+    assert get_mtimesize_hash(filepath) == expected
+
+
+def test_get_mtimesize_hash_changed(tmp_path):
+    """Test that get_mtimesize_hash correctly updates the hash when the file is modified"""
+    filepath = tmp_path / "test.txt"
+    filepath.write_text("hello world")
+
+    initial_hash = get_mtimesize_hash(filepath)
+
+    # Modify the file content
+    filepath.write_text("hello world!")
+    hash_1 = get_mtimesize_hash(filepath)
+
+    assert initial_hash != hash_1
+
+    # Modify the modification time
+    stat = os.stat(filepath)
+    os.utime(
+        filepath,
+        ns=(stat.st_atime_ns + 10, stat.st_mtime_ns + 1_000_000_000), #The modification time plus 1s
+    )
+    hash_2 = get_mtimesize_hash(filepath)
+
+    assert initial_hash != hash_2
+    assert hash_1 != hash_2
+
+
+def test_get_mtimesize_hash_oserror(tmp_path):
+    """ If os cannot read this file or file not found, shoudl return None"""
+    filepath = tmp_path / "test.txt"
+    # When the file does not exist, get_mtimesize_hash should return None
+    assert get_mtimesize_hash(filepath) is None
+
+    filepath.write_text("hello world")
+    with patch("os.stat", side_effect=PermissionError):
+        assert get_mtimesize_hash(filepath) is None
+
 
 # These are integration tests. They have an undesirable dependence on each
 # other. It would be possible to make them independent, but then they'd
@@ -419,7 +473,7 @@ def test_get_all_previous_fullpaths():
     sweep_work()
 
     with cd(ctrldir):
-        manifest = payu.manifest.Manifest(config={}, reproduce=False)
+        manifest = Manifest(config={}, reproduce=False)
         manifest.load_manifests()
         files = manifest.get_all_previous_fullpaths()
 
@@ -509,7 +563,8 @@ def test_set_hash():
 
     for mf in manifests:
         for f in manifests[mf]:
-            assert(list(manifests[mf][f]['hashes'].keys()) == ['binhash'])
+            assert(list(manifests[mf][f]['hashes'].keys()) == ['binhash', MTIMESIZE_HASH])
+    
 
 def test_hard_sweep():
 
