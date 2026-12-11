@@ -1,13 +1,15 @@
 import copy
 import os
 from pathlib import Path
+from unittest.mock import patch
 import pytest
 import shutil
+import hashlib
 
 import payu
 import payu.models.test
 import payu.errors as errors
-from payu.manifest import Manifest, PayuManifest
+from payu.manifest import Manifest, MTIMESIZE_HASH, get_mtimesize_hash
 
 from .common import cd, make_random_file, get_manifests
 from .common import tmpdir, ctrldir, labdir, workdir
@@ -66,6 +68,56 @@ def teardown_module(module):
         print('removing tmp')
     except Exception as e:
         print(e)
+
+# The first few tests on get_mtimesize_hashare independent.
+def test_get_mtimesize_hash(tmp_path):
+    """Test that get_mtimesize_hash correctly computes the hash based on file size and modification time"""
+    filepath = tmp_path / "test.txt"
+    filepath.write_text("hello")
+
+    stat = os.stat(filepath)
+    expected = hashlib.md5(
+        f"{stat.st_mtime_ns}:{stat.st_size}".encode()
+    ).hexdigest()
+
+    assert get_mtimesize_hash(filepath) == expected
+
+
+def test_get_mtimesize_hash_changed(tmp_path):
+    """Test that get_mtimesize_hash correctly updates the hash when the file is modified"""
+    filepath = tmp_path / "test.txt"
+    filepath.write_text("hello world")
+
+    initial_hash = get_mtimesize_hash(filepath)
+
+    # Modify the file content
+    filepath.write_text("hello world!")
+    hash_1 = get_mtimesize_hash(filepath)
+
+    assert initial_hash != hash_1
+
+    # Modify the modification time
+    stat = os.stat(filepath)
+    os.utime(
+        filepath,
+        ns=(stat.st_atime_ns + 10, stat.st_mtime_ns + 1_000_000_000), #The modification time plus 1s
+    )
+    hash_2 = get_mtimesize_hash(filepath)
+
+    assert initial_hash != hash_2
+    assert hash_1 != hash_2
+
+
+def test_get_mtimesize_hash_oserror(tmp_path):
+    """ If os cannot read this file or file not found, shoudl return None"""
+    filepath = tmp_path / "test.txt"
+    # When the file does not exist, get_mtimesize_hash should return None
+    assert get_mtimesize_hash(filepath) is None
+
+    filepath.write_text("hello world")
+    with patch("os.stat", side_effect=PermissionError):
+        assert get_mtimesize_hash(filepath) is None
+
 
 # These are integration tests. They have an undesirable dependence on each
 # other. It would be possible to make them independent, but then they'd
@@ -511,7 +563,8 @@ def test_set_hash():
 
     for mf in manifests:
         for f in manifests[mf]:
-            assert(list(manifests[mf][f]['hashes'].keys()) == ['binhash'])
+            assert(list(manifests[mf][f]['hashes'].keys()) == ['binhash', MTIMESIZE_HASH])
+    
 
 def test_hard_sweep():
 
@@ -549,90 +602,3 @@ def test_path_full_match():
     assert(path_full_match(tmpdir/'visible_file', ['pattern_*', '.*']) == False)
     assert(path_full_match(tmpdir/'pattern_dir/.hidden_file', ['pattern_*', '.*']) == True)
     
-
-@pytest.fixture
-def stale_check_setup(tmp_path, monkeypatch):
-    """Manifest object with a previous input manifest listing one real file"""
-    monkeypatch.chdir(tmp_path)
-    manifest = Manifest(config={}, reproduce=False)
-
-    # Create an input file whose hash will be stored in the previous manifest
-    input_file1 = tmp_path / 'input1.bin'
-    input_file2 = tmp_path / 'input2.bin'
-    previous = manifest.previous_manifests['input']
-    current = manifest.manifests['input']
-
-    for f in [input_file1, input_file2]:
-        f.write_text(f'input data {f.name}')
-        previous.add_filepath(f.name, str(f), hashes=['binhash'])
-        current.add_filepath(f.name, str(f), hashes=['binhash'])
-
-    previous.add(filepaths=list(previous.data), hashfn='binhash', force=True)
-    current.add(filepaths=list(current.data), hashfn='binhash', force=True)
-    previous.dump()
-
-    return manifest, previous, input_file1
-
-def test_check_previous_manifests_stale_up_to_date(stale_check_setup):
-    """When the manifest file is created after all files listed inside, 
-    check_previous_manifests_stale should return False"""
-    manifest, _, _ = stale_check_setup
-
-    assert manifest.check_previous_manifests_stale('input') is False
-
-def test_check_previous_manifests_stale_reproduce_true(stale_check_setup):
-    """When the reproduce flag is set to True, check_previous_manifests_stale should return True"""
-    manifest, _, _ = stale_check_setup
-    manifest.reproduce['input'] = True
-
-    assert manifest.check_previous_manifests_stale('input') is True
-
-
-def test_check_previous_manifests_stale_empty_manifest(stale_check_setup):
-    """When the previous manifest is empty, check_previous_manifests_stale should return True"""
-    manifest, _, _ = stale_check_setup
-    # Restart is empty, so should be stale
-    assert manifest.check_previous_manifests_stale('restart') is True
-
-
-@pytest.mark.parametrize("missing_file_scenario", ["missing_previous_manifest", "missing_input_file"])
-def test_check_previous_manifests_stale_file_missing(stale_check_setup, missing_file_scenario):
-    """When a file listed in the previous manifest is missing, 
-    or the manifest file itself is missing,
-    check_previous_manifests_stale should return True"""
-    manifest, previous, input_file1 = stale_check_setup
-    if missing_file_scenario == "missing_input_file":
-        os.remove(input_file1)
-    else:
-        os.remove(previous.path)
-
-    assert manifest.check_previous_manifests_stale('input') is True
-
-
-def test_check_previous_manifests_stale_file_newer(stale_check_setup):
-    """When the file listed inside is newer than the manifest file itself,
-    check_previous_manifests_stale should return True"""
-    manifest, previous, input_file1 = stale_check_setup
-
-    # I magically make the input file 1 newer than the manifest input file.
-    manifest_modified_time = os.path.getmtime(previous.path)
-    os.utime(input_file1, (manifest_modified_time + 10, manifest_modified_time + 10))
-
-    assert manifest.check_previous_manifests_stale('input') is True
-
-
-@pytest.mark.parametrize("data_mismatch_scenario", ["file_added", "file_removed"])
-def test_check_previous_manifests_stale_data_mismatch(stale_check_setup, data_mismatch_scenario, tmp_path):
-    """When a file is removed/added into the file list, check_previous_manifests_stale should return True"""
-    manifest, _, input_file1 = stale_check_setup
-
-    if data_mismatch_scenario == "file_added":
-        # Add a new file to the current manifest
-        input_file3 = tmp_path / 'input3.bin'
-        input_file3.write_text('input data input3.bin')
-        manifest.manifests['input'].add_filepath(input_file3.name, str(input_file3), hashes=['binhash'])
-    else:
-        # Remove a file from the current manifest
-        manifest.manifests['input'].data.pop(input_file1.name, None)
-
-    assert manifest.check_previous_manifests_stale('input') is True

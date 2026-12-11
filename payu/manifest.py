@@ -10,8 +10,8 @@
 from __future__ import print_function, absolute_import
 
 # External
+import hashlib
 import os
-import sys
 import shutil
 import stat
 from pathlib import Path
@@ -24,8 +24,9 @@ from payu.fsops import make_symlink
 import payu.errors as errors
 
 
-# fast_hashes = ['nchash','binhash']
-fast_hashes = ['binhash']
+MTIMESIZE_HASH = 'mtimesize'
+
+fast_hashes = [MTIMESIZE_HASH]
 full_hashes = ['md5']
 all_hashes = fast_hashes + full_hashes
 
@@ -39,6 +40,15 @@ def path_full_match(fullpath, ignore_patterns):
             if Path(p).match(pattern):
                 return True
     return False
+
+def get_mtimesize_hash(filepath):
+    try:
+        stat = os.stat(filepath)
+        mtimesize = f"{stat.st_mtime_ns}:{stat.st_size}"
+    except OSError:
+        return None
+    
+    return hashlib.md5(mtimesize.encode()).hexdigest()
 
 class PayuManifest(YaManifest):
     """
@@ -65,14 +75,24 @@ class PayuManifest(YaManifest):
         fall back to slower full hash functions if fast hashes fail to agree,
         with the pre-existing manifest
         """
-        # Calculate all fast hashes
-        self.add(
-            filepaths=self.data.keys(),
-            hashfn=self.fast_hashes,
-            force=True,
-            fullpaths=[self.fullpath(fpath) for fpath
-                       in list(self.data.keys())]
-        )
+        # Calculate all fast hashes. 
+        # The mtimesize hash is not supported by yamanifest, 
+        # so it is computed here from the file stat
+        if MTIMESIZE_HASH in self.fast_hashes:
+            for filepath, file_data in self.data.items():
+                file_data['hashes'][MTIMESIZE_HASH] = get_mtimesize_hash(self.fullpath(filepath))
+        
+        other_fast_hashes = [h for h in self.fast_hashes if h != MTIMESIZE_HASH]
+
+        if other_fast_hashes:
+            # If users specify a different fast hash (e.g., binhash) which is supported by yamanifest
+            self.add(
+                filepaths=self.data.keys(),
+                hashfn=other_fast_hashes,
+                force=True,
+                fullpaths=[self.fullpath(fpath) for fpath
+                        in list(self.data.keys())]
+            )
 
         # If fast hashes from previous manifest match, use previous full hashes
         # to avoid re-calculating slow hashes
@@ -331,40 +351,10 @@ class Manifest(object):
         # Load all available manifests
         self.load_manifests()
 
-    def check_previous_manifests_stale(self, mf):
-        """Check if each manifests file is older than any exe/input/restart file list inside the manifest."""
-        # If reproduce flag is True, we check the hashes anyway
-        current, previous = self.manifests[mf], self.previous_manifests[mf]
-
-        # If the manifest file does not exist, it is considered stale so we can generate one.
-        if len(previous) == 0 or not os.path.exists(previous.path):
-            return True    
-
-        # Make sure that the current and previous manifests have the same filepaths
-        # In case a file is removed/added as input/exe/restart
-        if (current.data != previous.data or
-            any(current.fullpath(f) != previous.fullpath(f) for f in current.data)):
-            return True
-
-        # Get the modification time of the manifest file
-        manifest_mtime = os.path.getmtime(previous.path)
-
-        # If any file is not found, or file is newer, 
-        # then we need to update the manifest, so return True
-        for filepath in previous.data:
-            fullpath = current.fullpath(filepath)
-            if not os.path.exists(fullpath) or os.path.getmtime(fullpath) > manifest_mtime:
-                return True
-
-        return False
+    
 
     def check_manifests(self):
         for mf in self.manifests:
-            # If the previous manifest is up-to-date, skip checking hashes, unless reproduce is True
-            if not self.check_previous_manifests_stale(mf):
-                print(f"Manifest {mf} is up to date, skip checking hashes.")
-                self.manifests[mf] = self.previous_manifests[mf]
-                continue
 
             print(f"Checking {mf} manifests")
             # Calculate hashes in manifests
