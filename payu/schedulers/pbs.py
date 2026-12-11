@@ -450,7 +450,7 @@ class PBS(Scheduler):
         if pbs_flags_extend:
             pbs_flags.append(pbs_flags_extend)
 
-        payu_path = pbs_vars.pop('PAYU_PATH', os.path.dirname(sys.argv[0]))
+        payu_path = pbs_vars.get('PAYU_PATH', os.path.dirname(sys.argv[0]))
         pbs_script = check_exe_path(payu_path, pbs_script)
         ctrl_path = pbs_config.get('control_path')
 

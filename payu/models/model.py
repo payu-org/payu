@@ -194,7 +194,7 @@ class Model(object):
         if search_paths is None:
             search_paths = self.expt.user_modules_paths
             if search_paths is None:
-                warnings.warn("payu: warning: Skipping searching for model executable " +
+                warnings.warn("Skipping searching for model executable " +
                     "in $PATH set by user modules")
                 search_paths = []
 
