@@ -75,8 +75,12 @@ def runcmd(model_type=None, config_path=None, init_run=None, lab_path=None, dir_
 
     pbs_config['qsub_flags'] = catalog_config.get('qsub_flags', '')
 
+    # Initialise experiment to determine archive path and run number (which is needed to write job file)
+    lab = Laboratory(model_type, config_path, lab_path)
+    expt = Experiment(lab)
+
     # Submit PBS job with expt = None so no job file is written
-    job_id = cli.submit_job('payu-catalog', pbs_config, pbs_vars, expt=None,
+    job_id = cli.submit_job('payu-catalog', pbs_config, pbs_vars, expt=expt,
                             dry_run=dry_run, depends_on=depends_on, job_type='catalog')
     return job_id
 

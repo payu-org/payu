@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import Optional
 import shutil
 import urllib
-import logging
 
 from ruamel.yaml import YAML, CommentedMap, constructor
 import git
@@ -24,10 +23,6 @@ from payu.experiment import Experiment
 from payu.metadata import UUID_FIELD, METADATA_FILENAME
 from payu.git_utils import GitRepository, git_clone
 import payu.errors as errors
-
-
-# Setup logger
-logger = logging.getLogger(__name__)
 
 LAB_WRITE_ACCESS_ERROR = """
 Failed to initialise laboratory directories. Skipping creating metadata,

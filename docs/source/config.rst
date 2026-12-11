@@ -679,7 +679,7 @@ Miscellaneous
 
 .. _config-script-template:
 ``script_template``
-   Path to a custom job script template to use for run and subsequent collate jobs
+   Path to a custom job script template to use for run and subsequent postprocessing jobs.
    If not specified, Payu uses the default job script template.
    The template can be overridden using the ``--script-template`` (or ``-t``) command-line option. 
    Payu selects the template using the following priority: 
