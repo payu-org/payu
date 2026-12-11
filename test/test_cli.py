@@ -14,6 +14,8 @@ import payu.errors as errors
 verbose = True
 ORIGINAL_WARNING = warnings.formatwarning
 
+USER_TEMPLATE = "/path/to/my_template.sh"
+
 def test_parse_no_args(monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["payu"])
 
@@ -100,7 +102,6 @@ def test_parse_setup(parser):
     assert args.pop('force') is True
     assert args.pop('metadata_off') is True
     assert args.pop('is_new_experiment') is True
-
     assert len(args) == 0
 
     # Test short options
@@ -147,6 +148,7 @@ def test_parse_run(parser):
     assert args.pop('dry_run') is False
     assert args.pop('runlog_off') is False
     assert args.pop('repeat') is False
+    assert args.pop('script_template') is None
 
     assert len(args) == 0
 
@@ -165,6 +167,7 @@ def test_parse_run(parser):
             "--dry-run "
             "--runlog-off "
             "--repeat "
+            f"--script-template {USER_TEMPLATE} "
             )
 
     run_cmd, args = parse_args(parser, long_cmd)
@@ -183,7 +186,7 @@ def test_parse_run(parser):
     assert args.pop('dry_run') is True
     assert args.pop('runlog_off') is True
     assert args.pop('repeat') is True
-
+    assert args.pop('script_template') == USER_TEMPLATE
     assert len(args) == 0
 
     # Test short options
@@ -197,6 +200,7 @@ def test_parse_run(parser):
                 "-n 999 "
                 "-r "
                 "-F "
+                f"-t {USER_TEMPLATE} "
             )
     run_cmd, args = parse_args(parser, short_cmd)
 
@@ -214,6 +218,7 @@ def test_parse_run(parser):
     assert args.pop('dry_run') is False
     assert args.pop('runlog_off') is False
     assert args.pop('repeat') is False
+    assert args.pop('script_template') == USER_TEMPLATE
 
     assert len(args) == 0
 
@@ -315,6 +320,7 @@ def test_parse_collate(parser):
     assert args.pop('init_run') is None
     assert args.pop('dir_path') is None
     assert args.pop('dry_run') is False
+    assert args.pop('script_template') is None
 
     assert len(args) == 0
 
@@ -327,6 +333,7 @@ def test_parse_collate(parser):
         "--initial 99 "
         "--directory path/to/files "
         "--dry-run "
+        f"--script-template {USER_TEMPLATE} "
     )
 
     run_cmd, args = parse_args(parser, long_cmd)
@@ -339,6 +346,7 @@ def test_parse_collate(parser):
     assert args.pop('init_run') == '99'
     assert args.pop('dir_path') == 'path/to/files'
     assert args.pop('dry_run') is True
+    assert args.pop('script_template')  == USER_TEMPLATE
 
     assert len(args) == 0
 
@@ -361,6 +369,7 @@ def test_parse_collate(parser):
     assert args.pop('init_run') == '99'
     assert args.pop('dir_path') == 'path/to/files'
     assert args.pop('dry_run') is False
+    assert args.pop('script_template') is None
 
     assert len(args) == 0
 
@@ -565,3 +574,4 @@ def test_submit_job_error_msg_from_hpcpy():
             payu.cli.submit_job(config={"scheduler": "pbs"}, script="submit_script.sh")
             assert "Error occurred while submitting a job to scheduler pbs" in str(exc_info.value)
             assert "Error: HPCpy submission failed" in str(exc_info.value)
+

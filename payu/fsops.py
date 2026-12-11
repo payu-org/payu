@@ -137,6 +137,15 @@ def read_config(config_fname=None):
         modules_config = {'load': modules_config}
     config['modules'] = modules_config
 
+    # Transform legacy mpi modulepath and mpu module version
+    mpi_config = config.get('mpi', {})
+    mpi_modulepath = mpi_config.pop('modulepath', None)
+    mpi_version = mpi_config.pop('module', None)
+    if mpi_modulepath:
+        config["modules"].setdefault("use", []).extend(mpi_modulepath)
+    if mpi_version:
+        config['modules'].setdefault('load', []).append(mpi_version)
+
     # Transform submodels dict (keyed by name) into list format
     submodels_config = config.get('submodels')
     if isinstance(submodels_config, dict):
@@ -236,35 +245,6 @@ def is_conda():
     """Return True if python interpreter is in a conda environment"""
 
     return os.path.exists(os.path.join(sys.prefix, 'conda-meta'))
-
-
-def parse_ldd_output(ldd_output):
-    """Parses the string output from ldd and returns a dictionary of lib filename and fullpath pairs"""
-    needed_libs = {}
-    for line in ldd_output.split("\n"):
-        word_list = line.split()
-        if len(word_list) >= 3 and word_list[1] == '=>':
-            needed_libs[word_list[0]] = word_list[2]
-    return needed_libs
-
-
-def required_libs(bin_path):
-    """
-    Runs ldd command and parses the output.
-    This function should only be called once per binary
-    i.e. Use a singleton pattern in the caller object.
-    PARAMETERS:
-        string bin_path: full path to the binary
-    RETURN:
-        dict: {filename-of-lib: fullpath-of-file}
-    """
-    cmd = 'ldd {0}'.format(bin_path)
-    try:
-        ldd_out = subprocess.check_output(shlex.split(cmd)).decode('ascii')
-    except:
-        warnings.warn(f"Error running ldd command on exe path: {bin_path}")
-        return {}
-    return parse_ldd_output(ldd_out)
 
 
 def list_sorted_archive_dirs(archive_path: Union[Path, str],
@@ -443,3 +423,16 @@ def str_to_bool(value):
         raise ValueError(f"Input is not acceptable. Please use 'True' or 'False' or '1' or '0'.")
     
 
+def resolve_script_template(script_template, config):
+    """ script_template can be provided in CLI > environment variable > config file."""
+    if script_template:
+        return script_template
+    
+    if os.environ.get('PAYU_JOB_SCRIPT_TEMPLATE', None):
+        return os.environ.get('PAYU_JOB_SCRIPT_TEMPLATE', None)
+    
+    config_template = config.get('script_template', None)
+    if config_template:
+        return config_template
+
+    return None

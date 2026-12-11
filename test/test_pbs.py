@@ -13,6 +13,9 @@ from payu.schedulers import pbs
 from payu.schedulers import index as scheduler_index
 from payu.schedulers.pbs import PBS
 import payu.errors as errors
+from payu.subcommands import run_cmd, collate_cmd, sync_cmd, catalog_cmd
+from payu.schedulers.pbs import SCRIPT_TEMPLATE
+from payu.fsops import resolve_script_template
 
 from .common import cd
 from .common import tmpdir, ctrldir, labdir, payudir, archive_dir
@@ -24,8 +27,11 @@ verbose = True
 
 config = copy.deepcopy(original_config)
 
-test_storage_groups = ['x00', 'xyz999', 'y00', 'c000', 'mm02', 'm000', 'mm01', 'a000', 'tm70', 'aa30']
+USER_TEMPLATE = "/path/to/user_template.sh"
+CONFIG_TEMPLATE = "/path/to/config_template.sh"
 
+test_storage_groups = ['x00', 'xyz999', 'y00', 'c000', 'mm02', 'm000', 'mm01', 'a000', 'tm70', 'aa30']
+mock_job_script_path = Path("/mock/path/to/job_script.sh")
 
 def _fake_pbsnodes_dict(nodes):
     """Build a pbsnodes -F json compatible payload."""
@@ -357,7 +363,8 @@ def test_find_mounts():
     assert(pbs.find_mounts(paths, mounts) == set(['fdata/x00', ]))
 
 @patch("payu.schedulers.pbs.get_user_groups", return_value=test_storage_groups)
-def test_run(mock_get_user_groups):
+@patch("hpcpy.client.base.BaseClient._render_job_script")
+def test_run(mock_job_script, mock_get_user_groups):
 
     # Use new mechanism to return a scheduler
     sched_name = config.get('scheduler', 'pbs')
@@ -388,10 +395,11 @@ def test_run(mock_get_user_groups):
         config['modules'] = {}
         config['modules']['use'] = ['/f/data/mm01', '/f/data/mm02/test/modules']
 
+        mock_job_script.return_value = mock_job_script_path
         cmd = sched.submit(payu_cmd, config, pbs_vars, python_exe, dry_run=True)
         print(f"Generated PBS command: {cmd}")
 
-        assert "payu-run" in cmd
+        assert f"{mock_job_script_path}" in cmd
         assert f"-q {config['queue']}" in cmd
     
         assert f"-N {config['jobname']}" in cmd
@@ -407,31 +415,32 @@ def test_run(mock_get_user_groups):
         storage_in_cmd = re.search(f"storage=([^\s]+)", cmd).group(1).split('+')
         assert sorted(expected_storage) == sorted(storage_in_cmd)
 
-        assert f" -v PAYU_PATH={payu_path}" in cmd
-        assert f" -- {python_exe}" in cmd
-
 
 @patch("payu.schedulers.pbs.check_exe_path", side_effect=lambda x, y: y)
 @patch("payu.schedulers.pbs.get_user_groups", return_value=test_storage_groups)
 @pytest.mark.parametrize(
-    "env_exists,file_exists,file_exe,expected_cmd",
+    "env_exists,file_exists,file_exe, current_run, expected_cmd",
     [
         # Test backwards compatibility with no launcher script
-        (False, False, False, "/path/to/python payu-run"),
+        (False, False, False, 30, "/path/to/python payu-run"),
         # With only launcher script env set
-        (True, False, False, "/path/to/python payu-run"),
+        (True, False, False, 30, "/path/to/python payu-run"),
         # With launch script env and file exists
-        (True, True, False, "/path/to/python payu-run"),
+        (True, True, False, 30, "/path/to/python payu-run"),
+        # With launch script env and file exists, but no current_run provided
+        (True, True, False, None, "/path/to/python payu-run"),
         # With launch script env, file exists, and file is executable
-        (True, True, True, "{tmp_path}/launcher.sh /path/to/python payu-run")
+        (True, True, True, 30, None),
+        # When script_template is provided by user
+        (False, False, False, 30, "/path/to/python payu-run"),
     ],
 )
 def test_submit_launcher_script_setting(
-    mock_check_exe_path, mock_get_user_groups,
-    env_exists, file_exists, file_exe, expected_cmd, tmp_path, monkeypatch
+    mock_get_user_groups, mock_check_exe_path, 
+    env_exists, file_exists, file_exe, current_run, expected_cmd, tmp_path, monkeypatch
 ):
     config = {
-        "control_path": "/path/to/experiment"
+        "control_path": f"{tmp_path}/control",
     }
 
     # Setup based on test parameters
@@ -444,12 +453,28 @@ def test_submit_launcher_script_setting(
         if file_exe:
             launcher_script_path.chmod(0o755)
 
-    # Generate the qsub command
-    pbs_cmd = pbs.PBS().submit("payu-run", config,
-                               python_exe="/path/to/python", dry_run=True)
+    # Render the script
+    pbs.PBS().submit("payu-run", 
+                    config,
+                    python_exe="/path/to/python", 
+                    dry_run=True,
+                    archive_path=Path(tmp_path) / "archive",
+                    current_run=current_run,
+                    job_type="run"
+                    )
 
-    _, cmd = pbs_cmd.split("--")
-    assert cmd.strip() == expected_cmd.format(tmp_path=tmp_path)
+    # Assert the script is rendered into correct directory
+    base_dir = Path(tmp_path) / "archive" / "job_scripts"
+    script_dir = base_dir / f"{current_run}" / "run" if current_run is not None else base_dir
+    script_files = list(script_dir.glob("*"))
+    assert len(script_files) == 1, f"Expected 1 file, found {len(script_files)}"
+
+    # Assert the script is rendered from default SCRIPT_TEMPLATE
+    assert script_files[0].name.startswith(f"{Path(SCRIPT_TEMPLATE).stem}_")
+
+    if file_exe:
+        expected_cmd = f"{tmp_path}/launcher.sh /path/to/python payu-run"
+    assert f"{expected_cmd}" in script_files[0].read_text()
 
 
 @patch("payu.schedulers.pbs.subprocess.run")
@@ -615,3 +640,98 @@ def test_validate_memory_with_queue_limits_format(mock_get_queue_node_shape, pbs
     """Test that an error is raised if the memory string format is invalid."""
     with pytest.raises(ValueError, match=fr"Memory string '{pbs_mem}' has invalid format, must end with PB, TB, GB, MB, KB, B, or no unit."):
         PBS.validate_memory_with_queue_limits(pbs_mem, "normalsr", 48) 
+
+
+@patch("payu.cli.submit_job")
+@pytest.mark.parametrize("cli_template, config_template, expected_template", [
+    (USER_TEMPLATE, CONFIG_TEMPLATE, USER_TEMPLATE),
+    (USER_TEMPLATE, None, USER_TEMPLATE),
+    (None, CONFIG_TEMPLATE, CONFIG_TEMPLATE),
+    (None, None, SCRIPT_TEMPLATE),
+])
+def test_script_template_propagate_to_collate( 
+                            mock_cli_submit, 
+                            monkeypatch,
+                            cli_template, config_template, expected_template):
+    """ This is an integrated test for the propagation behaviour of script template 
+    from run to collate/sync jobs. """
+    job_config = {"project": "x00", 
+                  "script_template": config_template, 
+                  "walltime": "1:00:00", 
+                  "jobname": "test-run"}
+
+    # When user call payu run --script-template TEMPLATE
+    expt = Mock(scheduler_name="none", counter=1, force=False,
+                work_path="/test/work/")
+
+    with patch.object(run_cmd, "Laboratory"), \
+         patch.object(run_cmd, "Experiment", return_value=expt), \
+         patch.object(run_cmd.fsops, "read_config",
+                      return_value=dict(job_config)):
+        run_cmd.runcmd(model_type=None, config_path=None, init_run=None,
+                n_runs=1, lab_path=None, script_template=cli_template)
+
+    # Confirm that the cli.submit_job is called with TEMPLATE inside the pbs_vars
+    run_pbs_vars = mock_cli_submit.call_args.args[2]
+    run_template = run_pbs_vars.get("PAYU_JOB_SCRIPT_TEMPLATE")
+
+    if cli_template is not None:
+        assert Path(run_template) == Path(cli_template)
+    else:
+        assert run_template is None
+
+    # Inside the run job: mock the environment variable
+    if "PAYU_JOB_SCRIPT_TEMPLATE" in run_pbs_vars:
+        monkeypatch.setenv("PAYU_JOB_SCRIPT_TEMPLATE",
+                        run_pbs_vars["PAYU_JOB_SCRIPT_TEMPLATE"])
+
+    # Collate/sync/catalog is submitted inside this run job
+    for module, submit in [(collate_cmd, collate_cmd.submit_collate),
+                           (sync_cmd, sync_cmd.submit_sync),
+                           (catalog_cmd, catalog_cmd.submit_catalog)]:
+        mock_cli_submit.reset_mock()
+        with patch.object(module, "Laboratory"), \
+            patch.object(module, "Experiment"),\
+            patch.object(module, "read_config", return_value=dict(job_config)):
+            submit(1, depends_on="123.gadi-pbs", config={"catalog": {}})
+
+        # Check that cli.submit_job is called with the USER_TEMPLATE inside the pbs_vars
+        subsequent_pbs_vars = mock_cli_submit.call_args.args[2]
+        pbs_var_template = subsequent_pbs_vars.get('PAYU_JOB_SCRIPT_TEMPLATE', None)
+        resolved_template = resolve_script_template(pbs_var_template, job_config)
+        
+        if resolved_template is not None:
+            assert resolved_template == expected_template
+        else:
+            assert SCRIPT_TEMPLATE == expected_template
+
+
+@patch("payu.schedulers.pbs.hpcpy.client.pbs.PBSClient")
+@patch("payu.schedulers.pbs.check_exe_path", side_effect=lambda x, y: y)
+@patch("payu.schedulers.pbs.get_user_groups", return_value=test_storage_groups)
+def test_pbs_submit_use_templtate_from_vars(mock_get_user_groups, mock_check_exe_path, mock_submit, tmp_path):
+    """ Test that the PBS scheduler uses the script template from pbs_vars if provided. """
+
+    config = {
+        "control_path": "/f/data/xyz999/experiment",
+        "laboratory": "/f/data/c000/blah",
+        "shortpath": "/f/data/y00",
+        "queue": "normal",
+        "jobname": "test-job",
+        "project": "x00",
+        "walltime": "1:00:00",
+        "ncpus": 48,
+        "mem": "192GB"
+    }
+    pbs_vars = {'PAYU_JOB_SCRIPT_TEMPLATE': USER_TEMPLATE}
+
+    PBS().submit("payu-run", config, pbs_vars,
+                 python_exe="/f/data/m000/python/bin/python",
+                 dry_run=True, archive_path=tmp_path / "archive")
+
+    # Check that the user job script template is used by hpcpy
+    submit_kwargs = mock_submit.return_value.submit.call_args.kwargs
+    assert submit_kwargs["job_script"] == USER_TEMPLATE
+
+    # Confirm that the template is passed onto the job environment for subsequent jobs (collate/sync)
+    assert submit_kwargs["variables"]["PAYU_JOB_SCRIPT_TEMPLATE"] == USER_TEMPLATE 

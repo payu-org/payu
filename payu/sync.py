@@ -313,8 +313,8 @@ class SyncToRemoteArchive():
         self.add_outputs_to_sync()
         self.add_restarts_to_sync()
 
-        # Add pbs and error logs to paths
-        for log_type in ['error_logs', 'pbs_logs']:
+        # Add pbs, rendered job scripts and error logs to paths
+        for log_type in ['error_logs', 'pbs_logs', 'job_scripts']:
             log_path = os.path.join(self.expt.archive_path, log_type)
             if os.path.isdir(log_path):
                 self.source_paths.append(SourcePath(path=log_path,

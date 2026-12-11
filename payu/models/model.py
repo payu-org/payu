@@ -10,8 +10,6 @@ import shlex
 import warnings
 import subprocess as sp
 
-from payu import envmod
-from payu.fsops import required_libs
 import payu.errors as errors
 
 class Model(object):
@@ -49,9 +47,6 @@ class Model(object):
         self.work_restart_path_local = None
         self.work_init_path_local = None
         self.exec_path_local = None
-
-
-        self.required_libs = None
 
         # Control flags
         self.copy_restarts = False
@@ -183,30 +178,35 @@ class Model(object):
             print("No prior restart files found: {error}".format(error=str(e)))
             return []
 
-    def expand_executable_path(self, exec):
-        """Given an executable, return the expanded executable path"""
-        # Check if exe is already an absolute path
-        if os.path.isabs(exec):
+    def expand_executable_path(self, exec, search_paths=None):
+        """Return the expanded path to an executable.
+        Search order:
+        1. Absolute or explicitly relative executable path
+        2. Provided search_paths, or User-defined module paths if search_paths is None
+        3. Lab bin path"""
+        # Check if exe is already an absolute path and is actually an executable
+        if os.path.isabs(exec) and shutil.which(exec):
             return exec
 
         # Check if path set by loading user modules has been defined
-        module_added_paths = self.expt.user_modules_paths
-        if module_added_paths is None:
-            print("payu: warning: Skipping searching for model executable " +
-                  "in $PATH set by user modules")
-            module_added_paths = []
+        if search_paths is None:
+            search_paths = self.expt.user_modules_paths
+            if search_paths is None:
+                warnings.warn("Skipping searching for model executable " +
+                    "in $PATH set by user modules")
+                search_paths = []
 
         # Search for exe inside paths added to $PATH by user-defined modules
         exec_paths = []
-        for path in module_added_paths:
-            exec_path = os.path.join(path, exec)
-            if os.path.exists(exec_path) and os.access(exec_path, os.X_OK):
+        for path in search_paths:
+            exec_path = shutil.which(exec, path=path)
+            if exec_path:
                 exec_paths.append(exec_path)
 
         if len(exec_paths) > 1:
-            raise ValueError(
+            raise errors.PayuConfigError(
                 f"Executable {exec} found in multiple $PATH paths added by " +
-                f"user-defined modules in `config.yaml`. Paths: {exec_paths}")
+                f"user-defined modules in config. \nPaths: {exec_paths}")
         elif len(exec_paths) == 1:
             return exec_paths[0]
 
@@ -335,9 +335,6 @@ class Model(object):
                 self.exec_path
             )
 
-            # Populate information about required dynamically loaded libraries
-            self.required_libs = required_libs(self.exec_path)
-
         timestep = self.config.get('timestep')
         if timestep:
             self.set_timestep(timestep)
@@ -369,8 +366,6 @@ class Model(object):
 
         if self.expt.config.get('hpctoolkit', False) and self.exec_name:
 
-            envmod.module('load', 'hpctoolkit')
-
             # Create the code structure file
             hpcstruct_fname = '{0}.hpcstruct'.format(self.exec_name)
             hpcstruct_path = os.path.join(self.expt.lab.bin_path,
@@ -400,9 +395,6 @@ class Model(object):
 
         if self.expt.config.get('scalasca', False):
 
-            envmod.module('use', '/home/900/mpc900/my_modules')
-            envmod.module('load', 'scalasca')
-
             scorep_path = [os.path.join(self.output_path, f)
                            for f in os.listdir(self.output_path)
                            if f.startswith('scorep')][0]
@@ -410,8 +402,6 @@ class Model(object):
             sp.check_call(shlex.split(cmd))
 
         if self.expt.config.get('scorep', False):
-
-            envmod.module('load', 'scorep')
 
             scorep_path = [os.path.join(self.output_path, f)
                            for f in os.listdir(self.output_path)

@@ -13,7 +13,6 @@ import resource as res
 import shlex
 import shutil
 import subprocess as sp
-import sys
 from itertools import count
 import fnmatch
 import re
@@ -23,8 +22,6 @@ import logging
 from yamanifest.hashing import hash
 
 from payu.models.model import Model
-from payu import envmod
-from payu.fsops import required_libs
 from payu.manifest import full_hashes
 import payu.errors as errors
 from payu.metadata import RESTART_METADATA_FILENAME, RESTART_METADATA_YAML
@@ -172,8 +169,6 @@ def fms_collate(model):
     mpi = collate_config.get('mpi', False)
 
     if mpi:
-        # Load mpi modules for collation
-        model.expt.load_modules()
         default_exe = 'mppnccombine-fast'
     else:
         default_exe = 'mppnccombine'
@@ -182,12 +177,12 @@ def fms_collate(model):
     # Check config for collate executable
     mppnc_path = collate_config.get('exe')
     if mppnc_path is None:
-        for f in os.listdir(model.expt.lab.bin_path):
-            if f == default_exe:
-                mppnc_path = os.path.join(model.expt.lab.bin_path, f)
-                break
+        mppnc_path = default_exe
+        search_paths = [model.expt.lab.bin_path]
     else:
-        mppnc_path = model.expand_executable_path(mppnc_path)
+        search_paths = model.expt.user_modules_paths
+
+    mppnc_path = model.expand_executable_path(mppnc_path, search_paths)
 
     if not mppnc_path:
         raise FileNotFoundError('No mppnccombine program found')
@@ -223,9 +218,6 @@ def fms_collate(model):
         # and mppnccombine-fast uses an explicit -o flag to specify
         # the output
         collate_flags = " ".join([collate_flags, '-o'])
-        envmod.lib_update(required_libs(mppnc_path), 'libmpi.so')
-        # List all loaded environment modules
-        envmod.module("list")
 
     # Import list of collated files to ignore
     collate_ignore = collate_config.get('ignore')
@@ -259,8 +251,6 @@ def fms_collate(model):
                 continue
 
             mnc_tiles[t_dir][t_base].append(t_fname)
-
-    # print(mnc_tiles)
 
     # generate a dictionary of full hashes for uncollated tile files
     uncollate_hashes_dict = get_restart_uncollated_hashes(mnc_tiles, model)

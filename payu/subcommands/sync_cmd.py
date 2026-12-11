@@ -18,7 +18,7 @@ title = 'sync'
 parameters = {'description': 'Sync model output to a remote directory'}
 
 arguments = [args.model, args.config, args.initial, args.laboratory, args.dir_path,
-             args.sync_restarts, args.sync_ignore_last, args.dry_run]
+             args.sync_restarts, args.sync_ignore_last, args.dry_run, args.script_template]
 
 def submit_sync(counter, depends_on=None, config=None):
     """ Submit the sync job by calling runcmd.
@@ -38,7 +38,8 @@ def submit_sync(counter, depends_on=None, config=None):
 
 
 def runcmd(model_type=None, config_path=None, init_run=None, lab_path=None, dir_path=None, 
-           sync_restarts=None, sync_ignore_last=None, dry_run=False, depends_on=None):
+           sync_restarts=None, sync_ignore_last=None, dry_run=False, depends_on=None,
+           script_template=None):
 
     pbs_config = read_config(config_path)
 
@@ -46,7 +47,9 @@ def runcmd(model_type=None, config_path=None, init_run=None, lab_path=None, dir_
                                 lab_path=lab_path,
                                 dir_path=dir_path,
                                 sync_restarts=sync_restarts,
-                                sync_ignore_last=sync_ignore_last)
+                                sync_ignore_last=sync_ignore_last,
+                                script_template=script_template,
+                                )
 
     sync_config = pbs_config.get('sync', {})
 
@@ -84,7 +87,7 @@ def runcmd(model_type=None, config_path=None, init_run=None, lab_path=None, dir_
 
     # Submit PBS job with expt = None so no job file is written
     job_id = cli.submit_job('payu-sync', pbs_config, pbs_vars, expt=expt, 
-                   current_run=int(init_run) if init_run is not None else None, type='sync',
+                   current_run=init_run, job_type='sync',
                    dry_run=dry_run, depends_on=depends_on)
     return job_id
 

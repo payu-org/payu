@@ -20,7 +20,7 @@ import git
 from payu.fsops import read_config, DEFAULT_CONFIG_FNAME, list_sorted_archive_dirs
 from payu.laboratory import Laboratory
 from payu.experiment import Experiment
-from payu.metadata import Metadata, UUID_FIELD, METADATA_FILENAME
+from payu.metadata import UUID_FIELD, METADATA_FILENAME
 from payu.git_utils import GitRepository, git_clone
 import payu.errors as errors
 

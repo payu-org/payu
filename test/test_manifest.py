@@ -2,6 +2,7 @@ import copy
 from pathlib import Path
 import pytest
 import shutil
+from unittest.mock import patch
 
 import payu
 import payu.models.test
@@ -430,8 +431,8 @@ def test_get_all_previous_fullpaths():
 
     assert(set(files) == set(allfiles))
 
-
-def test_get_hashes():
+@patch('payu.envmod.check_for_mpirun')
+def test_get_hashes(mock_check_for_mpirun):
 
     make_all_files()
     make_config_files()

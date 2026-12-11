@@ -2,6 +2,7 @@ import copy
 import shutil
 from pathlib import Path
 import subprocess
+import logging
 
 import pytest
 import git
@@ -1089,4 +1090,3 @@ def test_check_tree_in_url(monkeypatch):
 
     with pytest.raises(errors.PayuBranchError, match=f'Branch "new_branch" not found in repository {base_url}'):
         clone_cmd.check_tree_in_url(base_url+"/tree/new_branch")
-

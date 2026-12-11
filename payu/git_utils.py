@@ -248,6 +248,24 @@ class GitRepository:
 
         return None
 
+    def is_tracked(self, path: Path) -> bool:
+        """Check if a file is tracked by git"""
+        if self.repo is None:
+            return False
+
+        if not path.is_absolute():
+            path = Path(self.repo_path) / path
+
+        path = path.resolve()
+        
+        untracked_files = [Path(self.repo_path) / path
+                        for path in self.repo.untracked_files]
+
+        if Path(path) in untracked_files:
+            return False
+
+        return True
+
 
 def git_clone(repository: str,
               directory: Union[str, Path],

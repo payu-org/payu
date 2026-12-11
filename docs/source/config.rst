@@ -596,10 +596,10 @@ Miscellaneous
    ``runcmd`` (*Default:* ``mpirun``)
       Specify command to invoke MPI executables.
 
-   ``modulepath``
+   ``modulepath`` (**Deprecated**, see :ref:`configuring-modules` instead)
       Set path for environment module to find and load MPI module.
 
-   ``module``
+   ``module`` (**Deprecated**, see :ref:`configuring-modules` instead)
       Override default MPI module version. Default is determined dynamically
       by inspecting the model executables. 
 
@@ -658,17 +658,33 @@ Miscellaneous
             - netcdf-c-4.9.0
             - parallel-netcdf-1.12.3
             - xerces-c-3.2.3
+            - openmpi/5.0.8
 
    As environment modules can be used to determine model executable paths,
    the modules loaded are required to be unique. This means modules should be
    specified with a version, and modules of the same name and version
    should not be found in multiple module directories.
-   If the modules require `module use` in order to be found, this command can also be run
-   prior to `payu run` instead of listing the directory under the `use` option,
-   e.g.::
+   
+   Each job starts with a clean environment. The job script runs
+   ``module purge``, then use the specifed path(s) to load the scheduler module (e.g. pbs), 
+   and each module listed under ``load`` (see :ref:`job-script-templates`).
+   Modules loaded in the shell before ``payu run`` are not carried into the job.
+   Therefore, all required modules and module directories
+   must be explicitly specified in a configuration.
 
-      module use /path/to/module/directory
-      payu run
+   Before submitting a job, payu checks whether the MPI launch command (``mpirun`` by default) 
+   is available in any of the PATH directories added by the listed modules or in the default $PATH.
+   If no executable can be found, a ``PayuConfigError`` is raised.
+
+
+.. _config-script-template:
+``script_template``
+   Path to a custom job script template to use for run and subsequent postprocessing jobs.
+   If not specified, Payu uses the default job script template.
+   The template can be overridden using the ``--script-template`` (or ``-t``) command-line option. 
+   Payu selects the template using the following priority: 
+   Command-line argument, configuration file, default template.
+   Please see :ref:`job-script-templates` for details on creating and using custom job script templates.
 
 ``payu_minimum_version``
    Specify the minimum version of payu required to run the configuration.
