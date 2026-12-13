@@ -15,6 +15,7 @@ import sys
 import shutil
 import stat
 from pathlib import Path
+import warnings
 
 from yamanifest.manifest import Manifest as YaManifest
 
@@ -260,13 +261,13 @@ class Manifest(object):
         # And set to default patterns
         if self.ignore is None:
             self.ignore = ['.*']
-            print("Warning: Manifest `ignore` pattern is set to NULL. \n"
-                  "Using default ignore pattern to ignore hidden files.\n")
+            warnings.warn("Manifest `ignore` pattern is set to NULL. \n"
+                          "Using default ignore pattern to ignore hidden files.\n")
         
         # Warn if ignore patterns are empty lists
         if len(self.ignore) == 0:
-            print("Warning: Manifest `ignore` pattern is set to an empty list. \n"
-                  "All files (including hidden files) will be included!!!\n")
+            warnings.warn("Manifest `ignore` pattern is set to an empty list. \n"
+                          "All files (including hidden files) will be included!!!\n")
 
         # Initialise manifests and reproduce flags
         self.manifests = {}

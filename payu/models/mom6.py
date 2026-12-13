@@ -15,6 +15,7 @@ from pathlib import Path
 from datetime import timedelta
 import cftime
 from collections import deque
+import warnings
 
 # Extensions
 import f90nml
@@ -46,8 +47,8 @@ def mom6_add_parameter_files(model):
         filenames = input_namelist.get('parameter_filename', [])
 
         if filenames == []:
-            print("payu: warning: MOM6: There are no parameter files "
-                  f"listed under {input} in input.nml")
+            warnings.warn("MOM6: There are no parameter files "
+                          f"listed under {input} in input.nml")
 
         if isinstance(filenames, str):
             model.config_files.append(filenames)

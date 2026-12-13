@@ -2,6 +2,7 @@
 import os
 import argparse
 from pathlib import Path
+import warnings
 
 import logging
 
@@ -130,16 +131,14 @@ def runcmd(model_type, config_path, init_run, n_runs, lab_path,
         n_cpu_request = max_cpus_per_node * n_nodes
         n_inert_cpus = n_cpu_request - n_cpus
 
-        print('payu: warning: Job request includes {n} unused CPUs.'
-              ''.format(n=n_inert_cpus))
+        warnings.warn('Job request includes {n_inert_cpus} unused CPUs.')
 
         # Increase CPU request to match the effective node request
         n_cpus = max_cpus_per_node * n_nodes
 
         # Update the ncpus field in the config
         if n_cpus != n_cpus_request:
-            print('payu: warning: CPU request increased from {n_req} to {n}'
-                  ''.format(n_req=n_cpus_request, n=n_cpus))
+            warnings.warn("CPU request increased from {n_cpus_request} to {n_cpus}")
 
     # Update the (possibly unchanged) value of ncpus
     pbs_config['ncpus'] = n_cpus

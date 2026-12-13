@@ -192,8 +192,8 @@ class Model(object):
         # Check if path set by loading user modules has been defined
         module_added_paths = self.expt.user_modules_paths
         if module_added_paths is None:
-            print("payu: warning: Skipping searching for model executable " +
-                  "in $PATH set by user modules")
+            warnings.warn("Skipping searching for model executable "
+                          "in $PATH set by user modules")
             module_added_paths = []
 
         # Search for exe inside paths added to $PATH by user-defined modules
