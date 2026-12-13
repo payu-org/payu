@@ -2,14 +2,14 @@ import json
 import pytest
 import os
 import shutil
-from unittest.mock import patch
 from pathlib import Path
 
 # import payu packages
-from payu.fsops import atomic_write_file, movetree, list_sorted_archive_dirs, get_size
+from payu.fsops import atomic_write_file, movetree, list_sorted_archive_dirs, get_size, resolve_script_template
+from payu.fsops import read_config
 
 # import some common variables for testing
-from .common import tmpdir, testdir, labdir, archive_dir, make_all_files
+from .common import tmpdir, testdir, labdir, archive_dir, make_all_files, write_config
 
 @pytest.fixture
 def write_dir_with_size():
@@ -198,3 +198,83 @@ def test_get_size(setup_test_dir, write_dir_with_size, file_sizes):
     # Assert the calculation gets an expected total size
     expected_size = sum(file_sizes) * 2 / 1024 **3 # Convert bytes to GB
     assert get_size(test_dir) == expected_size
+
+
+CLI_TEMPLATE = "/path/to/cli-template.sh"
+ENV_TEMPLATE = "/path/to/env-template.sh"
+CONFIG_TEMPLATE = "config-template.sh"
+
+@pytest.mark.parametrize(
+    "cli_value, env_value, config, expected",
+    [
+        # CLI wins over everything
+        (CLI_TEMPLATE, ENV_TEMPLATE, {"script_template": CONFIG_TEMPLATE}, CLI_TEMPLATE),
+        (CLI_TEMPLATE, None, {"script_template": CONFIG_TEMPLATE}, CLI_TEMPLATE),
+        (CLI_TEMPLATE, None, {}, CLI_TEMPLATE),
+        # env var) wins over config
+        (None, ENV_TEMPLATE, {"script_template": CONFIG_TEMPLATE}, ENV_TEMPLATE),
+        (None, ENV_TEMPLATE, {}, ENV_TEMPLATE),
+        # Config is used when there is no CLI value or env var
+        (None, None, {"script_template": CONFIG_TEMPLATE}, CONFIG_TEMPLATE),
+        # Nothing set: None, so the scheduler falls back to its default
+        (None, None, {}, None),
+        # Empty values are treated as unset
+        ("", "", {"script_template": CONFIG_TEMPLATE}, CONFIG_TEMPLATE),
+        (None, None, {"script_template": ""}, None),
+    ],
+)
+def test_resolve_script_template(monkeypatch, cli_value, env_value, config, expected):
+    """Template priority: CLI > PAYU_JOB_SCRIPT_TEMPLATE > config > None."""
+    if env_value is None:
+        monkeypatch.delenv("PAYU_JOB_SCRIPT_TEMPLATE", raising=False)
+    else:
+        monkeypatch.setenv("PAYU_JOB_SCRIPT_TEMPLATE", env_value)
+
+    assert resolve_script_template(cli_value, config) == expected
+
+@pytest.mark.parametrize(
+    "modules, mpi_field, expected_modules",
+    [
+        (
+            {"use": ["/g/data/vk83/modules"], "load": ["netcdf/4.9.2"]},
+            {"modulepath": ["/g/data/vk83/prerelease/modules"], "module": "openmpi/4.1.4"},
+            {
+                "use": ["/g/data/vk83/modules", "/g/data/vk83/prerelease/modules"],
+                "load": ["netcdf/4.9.2", "openmpi/4.1.4"],
+            },
+        ),
+        (
+            {"use": ["/g/data/vk83/modules"]},
+            {"module": "openmpi/4.1.4"},
+            {
+                "use": ["/g/data/vk83/modules"],
+                "load": ["openmpi/4.1.4"],
+            },
+        ),
+        (
+            {},
+            {
+                "modulepath": ["/g/data/vk83/modules"],
+                "module": "openmpi/4.1.4",
+            },
+            {
+                "use": ["/g/data/vk83/modules"],
+                "load": ["openmpi/4.1.4"],
+            },
+        ),
+    ],
+)
+def test_read_config_legacy_mpi(
+    tmp_path, modules, mpi_field, expected_modules
+):
+    """Legacy modules and MPI configuration options are migrated."""
+    config = {"modules": modules, "mpi": mpi_field}
+
+    if not modules:
+        config.pop("modules")
+
+    write_config(config, tmp_path / "config.yaml")
+
+    result = read_config(tmp_path / "config.yaml")
+
+    assert result["modules"] == expected_modules

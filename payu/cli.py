@@ -134,7 +134,7 @@ def get_model_type(model_type, config):
 def set_env_vars(init_run=None, n_runs=None, lab_path=None, dir_path=None,
                  reproduce=None, force=False, force_prune_restarts=False,
                  sync_restarts=False, sync_ignore_last=False, runlog_off=False,
-                 repeat=False, exist_workflow=False):
+                 repeat=False, script_template=None, exist_workflow=False):
     """Construct the environment variables used by payu for resubmissions."""
     payu_env_vars = {}
 
@@ -201,15 +201,13 @@ def set_env_vars(init_run=None, n_runs=None, lab_path=None, dir_path=None,
 
     if repeat:
         payu_env_vars['PAYU_REPEAT'] = repeat
+
+    # Explicit CLI flag wins; otherwise inherit from the parent job's environment
+    if script_template:
+        payu_env_vars['PAYU_JOB_SCRIPT_TEMPLATE'] = os.path.abspath(os.path.expanduser(script_template))
         
     if exist_workflow:
        payu_env_vars['PAYU_EXIST_WORKFLOW'] = exist_workflow
-
-    # Pass through important module related environment variables
-    module_env_vars = ['MODULESHOME', 'MODULES_CMD', 'MODULEPATH', 'MODULEV']
-    for var in module_env_vars:
-        if var in os.environ:
-            payu_env_vars[var] = os.environ[var]
 
     # Pass on stacktrace and log level to PBS as environment variables
     if os.environ.get('PAYU_STACKTRACE'):
@@ -221,26 +219,44 @@ def set_env_vars(init_run=None, n_runs=None, lab_path=None, dir_path=None,
 
 
 def submit_job(script, config, vars=None, expt=None, current_run=None, 
-               type=None, dry_run=False, depends_on=None, postscript=False):
+               job_type=None, dry_run=False, depends_on=None, postscript=False):
     """Submit a userscript the scheduler and return the job ID"""
 
     sched_name = config.get('scheduler', DEFAULT_SCHEDULER_CONFIG)
     sched_type = scheduler_index[sched_name]
     sched = sched_type()
 
+    current_run = int(current_run) if current_run is not None else None
+
     try:
         if sched_name == 'pbs':
             # Use HPCpy to submit the job in PBS
             if dry_run:
                 # If dry_run is True, print out the submission command and exit
-                cmd = sched.submit(script, config, vars, dry_run=dry_run, depends_on=depends_on, postscript=postscript)
-                print(f"---- Dry run (submission skipped) -----\n"
+                cmd = sched.submit(script, 
+                                   config, 
+                                   vars, 
+                                   dry_run=dry_run, 
+                                   depends_on=depends_on, 
+                                   postscript=postscript,
+                                   archive_path=Path(expt.archive_path) if expt is not None else None,
+                                   current_run=current_run,
+                                   job_type=job_type)
+                print(f"---- {job_type.capitalize()} dry run (submission skipped) -----\n"
                     f"Generated command: {cmd}")
                 return None
             else:
                 # Print the job ID and command after submission 
-                job = sched.submit(script, config, vars, dry_run=dry_run, depends_on=depends_on, postscript=postscript)
-                print(f"------ Job submitted ------\n"
+                job = sched.submit(script, 
+                                   config, 
+                                   vars, 
+                                   dry_run=dry_run, 
+                                   depends_on=depends_on, 
+                                   postscript=postscript,
+                                   archive_path=Path(expt.archive_path) if expt is not None else None,
+                                   current_run=current_run,
+                                   job_type=job_type)
+                print(f"------ {job_type.capitalize()} job submitted ------\n"
                     f"Submitted command: {job.history[-1]}")
                 job_id = job.id
                 print(f"Job ID: {job_id}")
@@ -284,7 +300,7 @@ def submit_job(script, config, vars=None, expt=None, current_run=None,
         write_queued_job_file(
             archive_path=Path(expt.archive_path),
             job_id=job_id,
-            type=type,
+            type=job_type,
             scheduler=expt.scheduler,
             metadata=expt.metadata,
             current_run=current_run,

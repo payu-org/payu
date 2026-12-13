@@ -244,33 +244,6 @@ def test_lab_no_model():
         payu.laboratory.Laboratory()
 
 
-def test_parse_ldd_output():
-    ldd_output_path = os.path.join('test', 'resources', 'sample_ldd_output.txt')
-    with open(ldd_output_path, 'r') as f:
-        ldd_output = f.read()
-    required_libs = payu.fsops.parse_ldd_output(ldd_output)
-    assert(len(required_libs) == 4)
-    assert(required_libs['libmpi.so.40'] == '/apps/openmpi/4.0.2/lib/libmpi.so.40')
-
-
-def test_lib_update_lib_if_required():
-    required_libs_dict = {
-        'libmpi.so.40': '/apps/openmpi/4.0.2/lib/libmpi.so.40',
-        'libmpi_usempif08_Intel.so.40': '/apps/openmpi/4.0.2/lib/libmpi_usempif08_Intel.so.40'
-    }
-    result = payu.envmod.lib_update(required_libs_dict, 'libmpi.so')
-    assert(result == 'openmpi/4.0.2')
-
-
-def test_lib_update_if_nci_module_not_required():
-    required_libs_dict = {
-         'libmpi.so.40': '/$HOME/spack-microarchitectures.git/opt/spack/linux-rocky8-cascadelake/intel-2019.5.281/openmpi-4.1.5-ooyg5wc7sa3tvmcpazqqb44pzip3wbyo/lib/libmpi.so.40', 
-         'libmpi_usempif08.so.40': '/$HOME/exe/spack-microarchitectures.git/opt/spack/linux-rocky8-cascadelake/intel-2019.5.281/openmpi-4.1.5-ooyg5wc7sa3tvmcpazqqb44pzip3wbyo/lib/libmpi_usempif08.so.40',
-    }
-    result = payu.envmod.lib_update(required_libs_dict, 'libmpi.so')
-    assert (result == '')
-
-
 def test_env_with_python_path_is_first():
     """Test that python directory is at the front of PATH env var"""
     env = payu.fsops.env_with_python_path()
@@ -514,7 +487,8 @@ def test_get_parent_branch_time_supressed(capsys):
     assert msg in capsys.readouterr().out
 
 
-def test_repeat_runs_archive(setup_test_dir, capsys):
+@patch('payu.envmod.check_for_mpirun')
+def test_repeat_runs_archive(mock_check_for_mpirun, setup_test_dir, capsys):
     """Test that when repeat is set to True, archive runs successfully"""
     write_config(config)
     make_all_files()
