@@ -262,12 +262,12 @@ class Manifest(object):
         if self.ignore is None:
             self.ignore = ['.*']
             warnings.warn("Manifest `ignore` pattern is set to NULL. \n"
-                          "Using default ignore pattern to ignore hidden files.\n")
+                          "Using default ignore pattern to ignore hidden files.")
         
         # Warn if ignore patterns are empty lists
         if len(self.ignore) == 0:
             warnings.warn("Manifest `ignore` pattern is set to an empty list. \n"
-                          "All files (including hidden files) will be included!!!\n")
+                          "All files (including hidden files) will be included!\n")
 
         # Initialise manifests and reproduce flags
         self.manifests = {}

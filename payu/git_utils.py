@@ -41,10 +41,10 @@ def get_git_repository(repo_path: Union[Path, str],
         parent_repo = check_git_parent(repo_path)
         if parent_repo:
             warnings.warn(
-                f"Payu expects to run from repository root to ensure metadata tracking.\n"
-                f"Current situation leads to an InvalidGitRepositoryError.\n"
-                f"Suggest fix:\n"
-                f"    Move the control directory to the a separate directory with its own git repository\n",
+                "Payu expects to run from repository root to ensure metadata tracking.\n"
+                "Current situation leads to an InvalidGitRepositoryError.\n"
+                "Suggest fix:\n"
+                "    Move the control directory to a separate directory with its own git repository\n",
                 PayuGitWarning
             )
         else:
