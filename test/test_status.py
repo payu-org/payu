@@ -20,6 +20,8 @@ from payu.status import (
     display_expt_paths,
     parse_exit_status_from_logs,
     update_postscript_job_file,
+    SUPPORTED_JOB_TYPES,
+    LABEL_WIDTH,
 )
 
 from payu.laboratory import Laboratory
@@ -1086,13 +1088,12 @@ def test_display_expt_paths(capsys):
     }
     display_expt_paths(expt_paths)
 
-    label_width = 18
     captured = capsys.readouterr().out
-    assert f"{f'Experiment UUID:':<{label_width}} test-uuid" in captured
-    assert f"{f'Experiment Name:':<{label_width}} test-experiment" in captured
-    assert f"{f'Control Directory:':<{label_width}} /path/to/control" in captured
+    assert f"{f'Experiment UUID:':<{LABEL_WIDTH}} test-uuid" in captured
+    assert f"{f'Experiment Name:':<{LABEL_WIDTH}} test-experiment" in captured
+    assert f"{f'Control Directory:':<{LABEL_WIDTH}} /path/to/control" in captured
     assert "Laboratory Path" not in captured
-    assert f"{f'Sync Destination:':<{label_width}} Unconfigured" in captured
+    assert f"{f'Sync Destination:':<{LABEL_WIDTH}} Unconfigured" in captured
 
 
 
@@ -1347,3 +1348,44 @@ def test_display_remaining_runs_failed_job(tmp_path, capsys, archive_jobs):
     # Should not display remaining runs
     display_remaining_runs(tmp_path / "archive", data, 40)
     assert capsys.readouterr().out == ""
+
+def test_build_and_display_all_job_types(tmp_path, capsys):
+    """Test minimal job files of every supported type are read by build_job_info
+    and displayed."""
+    archive_path = tmp_path / "archive"
+    run_number = 3
+    job_file = {}
+    # Write minimal job files for each supported type
+    for job_type in SUPPORTED_JOB_TYPES:
+        job_file[job_type] = write_job_file(
+                        archive_path=archive_path,
+                        job_id=f"{job_type}-job-id-{run_number}",
+                        run_number=run_number,
+                        job_data={
+                            "scheduler_job_id": f"{job_type}-job-id-{run_number}",
+                            "payu_current_run": run_number,
+                            "payu_n_runs": 0,
+                            "stage": "archive",
+                            "payu_{job_type}_status": 0,
+                            "timings": {
+                                "payu_start_time": f"2025-08-13T12:00:00"
+                            }
+                        },
+                        type = job_type,
+                    )
+
+    # Check that all supported types are read in by build_job_info
+    data = build_job_info(
+        archive_path=archive_path,
+        control_path=tmp_path / "control",
+        expt=MagicMock(),
+    )
+    assert list(data["runs"][run_number]) == SUPPORTED_JOB_TYPES
+
+    # Assert that each job type is displayed properly
+    display_job_info(data, archive_path)
+    output = capsys.readouterr().out
+    for job_type in SUPPORTED_JOB_TYPES:
+        assert f"{job_type.capitalize()} Info" in output
+        assert f"  {f'Job ID:':<{LABEL_WIDTH}} {job_type}-job-id-{run_number}" in output
+        assert f"  {f'Job File:':<{LABEL_WIDTH}} {job_file[job_type]}" in output

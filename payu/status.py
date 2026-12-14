@@ -20,6 +20,10 @@ from payu.telemetry import (
 
 logger = logging.getLogger(__name__)
 
+SUPPORTED_JOB_TYPES = ["run", "collate", "postscript", "sync", "catalog"]
+
+LABEL_WIDTH = 18
+
 def find_file_match(pattern: str, path: Path) -> Optional[Path]:
     """Find a file matching the pattern in the given path"""
     files = list(path.glob(pattern))
@@ -183,7 +187,7 @@ def build_job_info(
     """
     status_data: dict[str, Any] = {}
     runs: dict[int, dict[str, list]] = {}
-    for job_type in ["run", "collate", "postscript", "sync", "catalog"]:
+    for job_type in SUPPORTED_JOB_TYPES:
         job_files = get_job_file_list(archive_path, run_number, all_runs, type=job_type)
         # If no job files found for this type, skip to the next type
         if not job_files:
@@ -355,15 +359,15 @@ def print_line(label: str, key: Any, data: dict[str, Any], is_status: bool = Fal
     """Print a line with label and value from the data, if it is defined. 
     If is_status is True, print the status string (Success/Failed) as well."""
     value = data.get(key)
-    label_width = 18
+    
     if value is not None and value != "":
         if is_status:
             status_str = "Success" if value == 0 else "Failed"
-            print(f"  {f'{label}:':<{label_width}} {value} ({status_str})")
+            print(f"  {f'{label}:':<{LABEL_WIDTH}} {value} ({status_str})")
         elif description:
-            print(f"  {f'{label}:':<{label_width}} {value}\n  {'':>{label_width}}  ({description})")
+            print(f"  {f'{label}:':<{LABEL_WIDTH}} {value}\n  {'':>{LABEL_WIDTH}}  ({description})")
         else:
-            print(f"  {f'{label}:':<{label_width}} {value}")
+            print(f"  {f'{label}:':<{LABEL_WIDTH}} {value}")
 
 
 def display_log_job_files(run_info: dict[str, Any]) -> None:
