@@ -248,7 +248,6 @@ class GitRepository:
 
         return None
 
-
 def git_clone(repository: str,
               directory: Union[str, Path],
               branch: Optional[str] = None) -> GitRepository:
