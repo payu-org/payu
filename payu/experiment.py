@@ -965,6 +965,7 @@ class Experiment(object):
         for model in self.models:
             model.profile()
 
+    @timeit("payu_catalog_duration_seconds")
     def make_datastore(self):
         """Build an intake-esm datastore for the experiment output.
         The datastore is built in the sync destination if syncing is
