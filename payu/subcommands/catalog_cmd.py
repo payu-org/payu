@@ -3,6 +3,7 @@
 # Standard Library
 import argparse
 import os
+from pathlib import Path
 
 # Local
 from payu import cli
@@ -11,6 +12,7 @@ from payu.laboratory import Laboratory
 import payu.subcommands.args as args
 from payu.fsops import read_config
 import payu.errors as errors
+from payu.telemetry import record_run
 
 title = 'catalog'
 parameters = {'description': 'Generate an intake-esm datastore catalog for the '
@@ -100,4 +102,25 @@ def runscript(**run_args):
                      run_args.lab_path)
     expt = Experiment(lab)
 
-    expt.make_datastore()
+    try:
+        expt.make_datastore()
+        catalog_status = 0
+    except:
+        catalog_status = 1
+        raise
+
+    finally:
+        # Record catalog job information into job file
+        job_file_path = expt.get_job_file(type='catalog')
+
+        # Record the catalog status (duration time and success/failure) in the job file
+        record_run(
+            timings=expt.timings,
+            scheduler=expt.scheduler,
+            status=catalog_status,
+            config=expt.config,
+            file_path=job_file_path,
+            archive_path=Path(expt.archive_path),
+            type="catalog",
+            stage="exited"
+        )

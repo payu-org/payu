@@ -183,7 +183,7 @@ def build_job_info(
     """
     status_data: dict[str, Any] = {}
     runs: dict[int, dict[str, list]] = {}
-    for job_type in ["run", "collate", "postscript", "sync"]:
+    for job_type in ["run", "collate", "postscript", "sync", "catalog"]:
         job_files = get_job_file_list(archive_path, run_number, all_runs, type=job_type)
         # If no job files found for this type, skip to the next type
         if not job_files:
