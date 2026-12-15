@@ -81,9 +81,10 @@ def runcmd(model_type=None, config_path=None, init_run=None, lab_path=None, dir_
     lab = Laboratory(model_type, config_path, lab_path)
     expt = Experiment(lab)
 
-    # Submit PBS job with expt = None so no job file is written
+    # Submit the catalog job and write queue job file
     job_id = cli.submit_job('payu-catalog', pbs_config, pbs_vars, expt=expt,
-                            dry_run=dry_run, depends_on=depends_on, job_type='catalog')
+                            current_run=init_run, job_type='catalog',
+                            dry_run=dry_run, depends_on=depends_on)
     return job_id
 
 
@@ -101,6 +102,8 @@ def runscript(**run_args):
                      run_args.config_path,
                      run_args.lab_path)
     expt = Experiment(lab)
+    # Set the counters to keep the run number for catalog job file
+    expt.set_counters(keep_run_number=True)
 
     try:
         expt.make_datastore()
