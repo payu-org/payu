@@ -178,11 +178,15 @@ def submit_command(command, control_path=None) -> bool:
         )
 
     except subprocess.CalledProcessError as e:
-        print(f"!!! Failed to execute '{command}' !!!")
+        print(f"--- Failed to execute '{command}' ---\nSubprocess exit code: {e.returncode}")
         if e.stderr:
-            print(e.stderr)
+            print(f"STDERR: {e.stderr}")
         if e.stdout:
-            print(e.stdout)
+            print(f"STDOUT: {e.stdout}")
+        return False
+
+    except OSError as e:
+        print(f"--- Failed to execute '{command}' ---\nOS error: {e}")
         return False
 
     print(f"--- Successfully executed '{command}' ---")

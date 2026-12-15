@@ -577,7 +577,7 @@ def filter_failed_jobs(data: dict[str, Any], job_types: list[str] | None = None)
 
     # If no job_types specified, default to show all job types
     if job_types is None:
-        job_types = ["run", "collate", "postscript", "sync"]
+        job_types = ["run", "collate", "postscript", "sync", "catalog"] # Update to SUPPORTED_JOB_TYPES after #926 is merged. 
 
     filtered_runs = {}
 
@@ -588,7 +588,8 @@ def filter_failed_jobs(data: dict[str, Any], job_types: list[str] | None = None)
 
             # Only check whether the latest job failed
             job_info = job_list[-1]
-            if job_info.get("exit_status", 0) != 0:
+            exit_status = job_info.get("exit_status")
+            if exit_status is not None and exit_status != 0:
                 filtered_runs.setdefault(run_number, {}).setdefault(job_type, []).append(job_info)
 
     data["runs"] = filtered_runs

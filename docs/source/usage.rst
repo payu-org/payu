@@ -481,6 +481,10 @@ rerun failed jobs::
 
    payu status --rerun-failed --yes
 
+Meanwhile, you can specify the job type, such as collate::
+
+   payu status --rerun-failed --yes --type collate
+
 Cleaning up 
 ===========
 
