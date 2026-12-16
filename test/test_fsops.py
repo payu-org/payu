@@ -5,19 +5,11 @@ import shutil
 from pathlib import Path
 
 # import payu packages
-<<<<<<< HEAD
 from payu.fsops import atomic_write_file, movetree, list_sorted_archive_dirs, get_size, resolve_script_template
-from payu.fsops import read_config
+from payu.fsops import read_config, resolve_file_path_with_symlink
 
 # import some common variables for testing
-from .common import tmpdir, testdir, labdir, archive_dir, make_all_files, write_config
-=======
-from payu.fsops import atomic_write_file, movetree, list_sorted_archive_dirs, get_size
-from payu.fsops import resolve_file_path_with_symlink
-
-# import some common variables for testing
-from .common import tmpdir, ctrldir, testdir, labdir, archive_dir, make_all_files
->>>>>>> 675906e (Display failed jobs in payu status --failed.)
+from .common import tmpdir, ctrldir, testdir, labdir, archive_dir, make_all_files, write_config
 
 @pytest.fixture
 def write_dir_with_size():
