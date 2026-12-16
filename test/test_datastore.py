@@ -1,12 +1,13 @@
 import copy
 import shutil
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 import pytest
 
 from access_nri_intake.source import builders as builders
 
 import payu
+from payu.subcommands import catalog_cmd
 from test.common import cd
 from test.common import tmpdir, ctrldir, labdir
 from test.common import config as config_orig
@@ -37,6 +38,23 @@ def setup_and_teardown():
     except Exception as e:
         print(e)
 
+@pytest.fixture
+def mock_catalog():
+    with (
+        patch("payu.subcommands.catalog_cmd.cli.set_env_vars", return_value={}),
+        patch("payu.subcommands.catalog_cmd.Laboratory") as mock_lab,
+        patch("payu.subcommands.catalog_cmd.Experiment") as mock_experiment,
+        patch("payu.subcommands.catalog_cmd.record_run") as mock_record_run,
+    ):
+        mock_expt = mock_experiment.return_value
+
+        mock_expt.timings = {}
+        mock_expt.scheduler = "pbs"
+        mock_expt.config = {}
+        mock_expt.archive_path = "/tmp/archive"
+        mock_expt.get_job_file.return_value = Path("/tmp/archive/catalog.json")
+
+        yield mock_expt, mock_record_run
 
 def setup_experiment(additional_config=None, model=None):
     """Helper function to initialize an experiment with a given config."""
@@ -185,3 +203,43 @@ def test_datastore_generation_skips_when_access_nri_intake_not_found(monkeypatch
 
     with pytest.warns(UserWarning, match="access_nri_intake not found, skip datastore generation."):
         expt.make_datastore()
+
+
+@pytest.mark.parametrize(
+    "exit_status",
+    [0, 1]
+)
+def test_catalog_job_file_is_updated(exit_status, mock_catalog):
+    """This tests the try::except::finally block in catalog_cmd.runscript 
+    to ensure that the job file is updated no matter how make_datastore exists."""
+    mock_expt, mock_record_run = mock_catalog
+
+    run_args = {
+        "init_run": False,
+        "lab_path": "/tmp/lab",
+        "dir_path": "/tmp",
+        "model_type": "access-om2",
+        "config_path": "/tmp/config.yaml",
+    }
+
+    if exit_status != 0:
+        mock_expt.make_datastore.side_effect = NotImplementedError
+        with pytest.raises(NotImplementedError):
+            catalog_cmd.runscript(**run_args)
+    else:
+        catalog_cmd.runscript(**run_args)
+
+    mock_expt.make_datastore.assert_called_once()
+
+    # Assert that the job file called to is updated
+    mock_expt.get_job_file.assert_called_once_with(type="catalog")
+    mock_record_run.assert_called_once_with(
+        timings=mock_expt.timings,
+        scheduler=mock_expt.scheduler,
+        status=exit_status,
+        config=mock_expt.config,
+        file_path=Path("/tmp/archive/catalog.json"),
+        archive_path=Path("/tmp/archive"),
+        type="catalog",
+        stage="exited",
+    )

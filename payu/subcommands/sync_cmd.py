@@ -85,7 +85,7 @@ def runcmd(model_type=None, config_path=None, init_run=None, lab_path=None, dir_
     lab = Laboratory(model_type, config_path, lab_path)
     expt = Experiment(lab)
 
-    # Submit PBS job with expt = None so no job file is written
+    # Submit the sync job and write queue job file
     job_id = cli.submit_job('payu-sync', pbs_config, pbs_vars, expt=expt, 
                    current_run=init_run, job_type='sync',
                    dry_run=dry_run, depends_on=depends_on)

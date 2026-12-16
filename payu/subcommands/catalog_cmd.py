@@ -3,6 +3,7 @@
 # Standard Library
 import argparse
 import os
+from pathlib import Path
 
 # Local
 from payu import cli
@@ -11,6 +12,7 @@ from payu.laboratory import Laboratory
 import payu.subcommands.args as args
 from payu.fsops import read_config
 import payu.errors as errors
+from payu.telemetry import record_run
 
 title = 'catalog'
 parameters = {'description': 'Generate an intake-esm datastore catalog for the '
@@ -79,9 +81,10 @@ def runcmd(model_type=None, config_path=None, init_run=None, lab_path=None, dir_
     lab = Laboratory(model_type, config_path, lab_path)
     expt = Experiment(lab)
 
-    # Submit PBS job with expt = None so no job file is written
+    # Submit the catalog job and write queue job file
     job_id = cli.submit_job('payu-catalog', pbs_config, pbs_vars, expt=expt,
-                            dry_run=dry_run, depends_on=depends_on, job_type='catalog')
+                            current_run=init_run, job_type='catalog',
+                            dry_run=dry_run, depends_on=depends_on)
     return job_id
 
 
@@ -99,5 +102,28 @@ def runscript(**run_args):
                      run_args.config_path,
                      run_args.lab_path)
     expt = Experiment(lab)
+    # Set the counters to keep the run number for catalog job file
+    expt.set_counters(keep_run_number=True)
 
-    expt.make_datastore()
+    try:
+        expt.make_datastore()
+        catalog_status = 0
+    except:
+        catalog_status = 1
+        raise
+
+    finally:
+        # Record catalog job information into job file
+        job_file_path = expt.get_job_file(type='catalog')
+
+        # Record the catalog status (duration time and success/failure) in the job file
+        record_run(
+            timings=expt.timings,
+            scheduler=expt.scheduler,
+            status=catalog_status,
+            config=expt.config,
+            file_path=job_file_path,
+            archive_path=Path(expt.archive_path),
+            type="catalog",
+            stage="exited"
+        )

@@ -965,10 +965,17 @@ class Experiment(object):
         for model in self.models:
             model.profile()
 
+    @timeit("payu_catalog_duration_seconds")
     def make_datastore(self):
         """Build an intake-esm datastore for the experiment output.
         The datastore is built in the sync destination if syncing is
         enabled, otherwise it is built in the archive directory."""
+        # Update catalog stage to running
+        telemetry.update_job_file(
+            file_path=self.get_job_file(type='catalog'),
+            data={"stage": "running"}
+        )
+        
         self.datastore_path = self.archive_path
 
         # If syncing is enabled, use the sync destination path to build the datastore
