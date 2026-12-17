@@ -1360,7 +1360,7 @@ def test_display_remaining_runs_failed_job(tmp_path, capsys, archive_jobs):
     data["runs"][2]["run"][0]["payu_n_runs"] = 3
 
     # Should not display remaining runs
-    display_remaining_runs(tmp_path / "archive", data, 40)
+    display_remaining_runs(tmp_path / "archive", data)
     assert capsys.readouterr().out == ""
 
 def test_build_and_display_all_job_types(tmp_path, capsys):
@@ -1678,7 +1678,7 @@ def test_submit_command_success(monkeypatch, tmp_path, capsys):
 def test_submit_command_called_process_error(monkeypatch, tmp_path, capsys):
     """A failing command returns False and prints its stderr and stdout"""
     error = subprocess.CalledProcessError(
-        1, "payu run", output="some stdout", stderr="some stderr")
+        32, "payu run", output="some stdout", stderr="some stderr")
     monkeypatch.setattr(
         "payu.subcommands.status_cmd.subprocess.run", MagicMock(side_effect=error)
     )
@@ -1686,6 +1686,6 @@ def test_submit_command_called_process_error(monkeypatch, tmp_path, capsys):
     assert submit_command("payu run -i 2", tmp_path) is False
 
     out = capsys.readouterr().out
-    assert "!!! Failed to execute 'payu run -i 2' !!!" in out
+    assert "--- Failed to execute 'payu run -i 2' ---\nSubprocess exit code: 32" in out
     assert "some stderr" in out
     assert "some stdout" in out

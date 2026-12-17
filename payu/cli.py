@@ -23,7 +23,7 @@ from pathlib import Path
 import payu
 from payu.fsops import is_conda
 from payu.models import index as supported_models
-from payu.schedulers import index as scheduler_index, DEFAULT_SCHEDULER_CONFIG
+from payu.schedulers import index as scheduler_index, DEFAULT_SCHEDULER_CONFIG, job_id_var_names
 import payu.subcommands
 from payu.logger import setup_logger
 import payu.subcommands.args as arg_templates
@@ -219,11 +219,16 @@ def set_env_vars(init_run=None, n_runs=None, lab_path=None, dir_path=None,
     return payu_env_vars
 
 
-def message_previous_failed_jobs(expt):
+def warn_previous_failed_jobs(expt, sched_name):
     """Print a logger.info message if any previous job of the experiment has failed"""
     if expt is None:
         return
 
+    # If this is called inside a HPC job, then don't check/show previous failed job
+    if job_id_var_names[sched_name] in os.environ:
+        return
+
+    logger = logging.getLogger(__name__)
     try:
         data = build_job_info(
             archive_path=Path(expt.archive_path),
@@ -233,15 +238,15 @@ def message_previous_failed_jobs(expt):
         )
         failed = filter_failed_jobs(data).get("runs", {})
     except Exception as e:
-        logging.getLogger(__name__).debug(
+        logger.debug(
             f"Unable to check for previous failed jobs: {e}"
         )
         return
 
-    if len(failed) > 0:
-        logging.getLogger(__name__).info(
+    if failed:
+        logger.warning(
             "There are failed jobs in the previous run(s).\n"
-            "To see the failed jobs, use: payu status --failed."
+            "To see the failed jobs, please use: payu status --failed."
         )
 
 
@@ -254,8 +259,9 @@ def submit_job(script, config, vars=None, expt=None, current_run=None,
     sched = sched_type()
 
     current_run = int(current_run) if current_run is not None else None
+
     # Show a message if there is any previous failed job
-    message_previous_failed_jobs(expt)
+    warn_previous_failed_jobs(expt, sched_name)
 
     try:
         if sched_name == 'pbs':

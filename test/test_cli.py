@@ -575,3 +575,53 @@ def test_submit_job_error_msg_from_hpcpy():
             assert "Error occurred while submitting a job to scheduler pbs" in str(exc_info.value)
             assert "Error: HPCpy submission failed" in str(exc_info.value)
 
+
+@pytest.mark.parametrize(
+        "job_info, in_hpc_node, display_warning",
+        [
+            # Case 1: No failed jobs
+            ({"runs": {}}, False, False),
+            ({"runs": {}}, True, False),
+            # Case 2: Failed jobs exist, but inside an HPC job
+            ({"runs": {1: {"run": [{"exit_status": 1}]}}}, True, False),
+            # Case 3: Failed jobs exist, and outside an HPC job
+            ({"runs": {1: {"run": [{"exit_status": 1}]}}}, False, True)
+
+        ]
+)
+def test_warn_previous_failed_jobs(tmp_path, caplog, monkeypatch, job_info, in_hpc_node, display_warning):
+    """Test that warn_previous_failed_jobs only shows a warning when 
+    1. There is a failed job, and 
+    2. The function is called outside of an HPC job."""
+    caplog.set_level(logging.WARNING)
+
+    expt=MagicMock()
+    expt.archive_path = tmp_path / "archive"
+    expt.control_path = tmp_path / "control"
+
+    with patch("payu.cli.build_job_info") as mock_build_job_info:
+        mock_build_job_info.return_value = job_info
+
+        if in_hpc_node:
+            monkeypatch.setenv("PBS_JOBID", "12345")
+        else:
+            monkeypatch.delenv("PBS_JOBID", raising=False)
+
+        payu.cli.warn_previous_failed_jobs(expt, 'pbs')
+        if display_warning:
+            assert "There are failed jobs in the previous run(s)." in caplog.text
+        else:
+            assert caplog.text == ""
+
+
+def test_warn_previous_failed_jobs_handles_exception(caplog):
+    """Test that warn_previous_failed_jobs handles exceptions gracefully."""
+    caplog.set_level(logging.DEBUG)
+
+    expt=MagicMock()
+
+    with patch("payu.cli.build_job_info") as mock_build_job_info:
+        mock_build_job_info.side_effect = Exception("Failed to build job info")
+
+        payu.cli.warn_previous_failed_jobs(expt, 'pbs')
+        assert "Unable to check for previous failed jobs: Failed to build job info" in caplog.text
