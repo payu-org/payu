@@ -8,4 +8,9 @@ index = {
     'slurm': Slurm,
 }
 
+job_id_var_names = {
+    'pbs': 'PBS_JOBID',
+    'slurm': 'SLURM_JOB_ID',
+}
+
 DEFAULT_SCHEDULER_CONFIG = 'pbs'
