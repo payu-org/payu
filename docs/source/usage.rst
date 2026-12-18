@@ -444,15 +444,16 @@ logs. For example::
    ========================================
    Run   | Job type     | Error log
    ----------------------------------------
-   4     | Postscript   | archive/pbs_logs/double_gyre.o11111
+   4     | postscript   | archive/pbs_logs/double_gyre.o11111
    ----------------------------------------
-   37    | Collate      | double_gyre_c.o22222
+   37    | collate      | double_gyre_c.o22222
    ----------------------------------------
-   38    | Collate      | double_gyre_c.o33333
+   38    | collate      | double_gyre_c.o33333
    ========================================
 
-To only show failed jobs of selected types, use the ``--type`` flag, for
-example::
+To filter failed jobs by job type, use the ``--type`` flag. 
+Supported job types are ``run``, ``collate``, ``postscript``, ``sync``, and ``catalog``. 
+You can specify one or more types. For example::
 
    payu status --failed --type run sync
 
@@ -481,7 +482,8 @@ rerun failed jobs::
 
    payu status --rerun-failed --yes
 
-Meanwhile, you can specify the job type, such as collate::
+The ``--yes`` flag can be combined with a job type flag to automatically re-run 
+all failed jobs of a particular type, such as collate::
 
    payu status --rerun-failed --yes --type collate
 

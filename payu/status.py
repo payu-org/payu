@@ -597,7 +597,18 @@ def filter_failed_jobs(data: dict[str, Any], job_types: list[str] | None = None)
 
 
 def display_failed_jobs(data: dict[str, Any], control_path: Path) -> None:
-    """Display a table of failed jobs and their error log paths, after resolving to the archive symlink."""
+    """Display a table of failed jobs and their error log paths, after resolving to the archive symlink.
+    Example output:
+    ========================================
+    Run   | Job type     | Error log
+    ----------------------------------------
+    1     | Collate      | archive/pbs_logs/1deg_jra55_ry_c.o185393047
+    ----------------------------------------
+    7     | Run          | archive/pbs_logs/1deg_jra55_ryf.o186418353
+    ----------------------------------------
+    8     | Run          | 1deg_jra55_ryf.o186839911
+    8     | Postscript   | payu_postscript.o186840331
+    ========================================"""
 
     runs = data.get("runs", {})
     if not runs:
@@ -625,7 +636,7 @@ def display_failed_jobs(data: dict[str, Any], control_path: Path) -> None:
 
                 print(
                     f"{str(run_number):<{run_num_width}} | "
-                    f"{job_type.capitalize():<{type_width}} | "
+                    f"{job_type:<{type_width}} | "
                     f"{log_path}"
                 )   
 

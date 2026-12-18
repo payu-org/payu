@@ -577,19 +577,23 @@ def test_submit_job_error_msg_from_hpcpy():
 
 
 @pytest.mark.parametrize(
-        "job_info, in_hpc_node, display_warning",
+        "job_info, in_hpc_node, scheduler, display_warning",
         [
             # Case 1: No failed jobs
-            ({"runs": {}}, False, False),
-            ({"runs": {}}, True, False),
+            ({"runs": {}}, False, None, False),
+            ({"runs": {}}, True, "pbs", False),
+            ({"runs": {}}, True, "slurm", False),
+
             # Case 2: Failed jobs exist, but inside an HPC job
-            ({"runs": {1: {"run": [{"exit_status": 1}]}}}, True, False),
+            ({"runs": {1: {"run": [{"exit_status": 1}]}}}, True, "pbs", False),
+            ({"runs": {1: {"run": [{"exit_status": 1}]}}}, True, "slurm", False),
             # Case 3: Failed jobs exist, and outside an HPC job
-            ({"runs": {1: {"run": [{"exit_status": 1}]}}}, False, True)
+            ({"runs": {1: {"run": [{"exit_status": 1}]}}}, False, None, True)
 
         ]
 )
-def test_warn_previous_failed_jobs(tmp_path, caplog, monkeypatch, job_info, in_hpc_node, display_warning):
+def test_warn_previous_failed_jobs(tmp_path, caplog, monkeypatch, 
+                                   job_info, in_hpc_node, scheduler, display_warning):
     """Test that warn_previous_failed_jobs only shows a warning when 
     1. There is a failed job, and 
     2. The function is called outside of an HPC job."""
@@ -602,12 +606,12 @@ def test_warn_previous_failed_jobs(tmp_path, caplog, monkeypatch, job_info, in_h
     with patch("payu.cli.build_job_info") as mock_build_job_info:
         mock_build_job_info.return_value = job_info
 
-        if in_hpc_node:
+        if scheduler == "pbs":
             monkeypatch.setenv("PBS_JOBID", "12345")
-        else:
-            monkeypatch.delenv("PBS_JOBID", raising=False)
+        elif scheduler == "slurm":
+            monkeypatch.setenv("SLURM_JOB_ID", "12345")
 
-        payu.cli.warn_previous_failed_jobs(expt, 'pbs')
+        payu.cli.warn_previous_failed_jobs(expt, scheduler if in_hpc_node else 'pbs')
         if display_warning:
             assert "There are failed jobs in the previous run(s)." in caplog.text
         else:

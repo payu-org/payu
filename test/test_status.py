@@ -1509,12 +1509,12 @@ def test_display_failed_jobs(capsys, job_info_with_failures):
     expected = f"""{sep}
 Run   | Job type     | Error log
 {dash}
-1     | Sync         | sync-1.o1000
+1     | sync         | sync-1.o1000
 {dash}
-2     | Run          | archive/run-2.o1000
-2     | Collate      | collate-2.o1000
-2     | Postscript   | postscript-2.o1000
-2     | Sync         | sync-2.o1000
+2     | run          | archive/run-2.o1000
+2     | collate      | collate-2.o1000
+2     | postscript   | postscript-2.o1000
+2     | sync         | sync-2.o1000
 {sep}
 {RERUN_HELP}"""
     assert capsys.readouterr().out.strip() == expected.strip()
