@@ -301,6 +301,22 @@ section for details.
       The default is .** which ignores all hidden files and directories on a POSIX filesystem. 
       To include hidden files and directories, set this option to an empty list ``[]``.
 
+``fasthash`` (*Default:* ``[binhash]``)
+      List of hashing methods to use when generating fast hashes for manifests.
+      The default is ``binhash``, which hashes the filename, size, modification time of the file, 
+      and the first 100MB of the file content. 
+      This is a fast method to check for file changes.
+      Other options include ``binhash-xxh``, ``binhash-nomtime``, ``mtimesize``. 
+      Please see the [yamanifest documentation](https://yamanifest.readthedocs.io/usage.html#supported-hash-algorithms)
+      for a complete list of supported hash algorithms.
+
+
+``fullhash`` (*Default:* ``[md5]``)
+      List of hashing methods to use when generating full hashes for manifests.
+      The default is ``md5``, which hashes the entire file content. 
+      Please see the [yamanifest documentation](https://yamanifest.readthedocs.io/usage.html#supported-hash-algorithms)
+      for supported hash algorithms.
+
 Archiving
 ---------
 
