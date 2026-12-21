@@ -950,10 +950,6 @@ class Experiment(object):
             if mapping_collate_dict is not None:
                 full_mapping_collate_dict.update(mapping_collate_dict)
 
-        # Counters does not increase for collate runs
-        # This is used to determine the job file path
-        self.set_counters(keep_run_number=True)
-
         # Write the full_mapping_collate_dict to job file in
         # archive/payu_jobs/{latest_run_number}/collate/{job_id}-gadi-pbs.json
         telemetry.update_job_file(
