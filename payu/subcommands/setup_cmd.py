@@ -27,6 +27,6 @@ def runcmd(model_type, config_path, lab_path,
                       is_new_experiment=is_new_experiment)
 
     expt.setup()
-
+    print(f"timings: {expt.timings}")
 
 runscript = runcmd
