@@ -5,7 +5,7 @@ Manifests
 Introduction
 ============
 
-payu automatically generates and updates manifest files in the ``manifest``
+Payu automatically generates and updates manifest files in the ``manifest``
 subdirectory in the control directory. The manifests are stored in YAML_ 
 format.
 
@@ -15,7 +15,7 @@ tracks restart files.
 
 Only files in the temporary ``work`` directory are tracked by manifests. Any
 files that are directly accessed from other locations in the filesystem
-within models or other programs **are not tracked**
+within models or other programs **are not tracked**.
 
 .. _YAML: http://www.yaml.org/
 
@@ -52,10 +52,11 @@ number (``1.0``). The second section has a local path in the ``work`` directory
 as the key, and for each of these paths stores the location in the filesystem 
 (``fullpath``) and two hashes, ``binhash`` and ``md5``. 
 
-There are two hashes as ``binhash`` is fast and size independent designed 
-just to detect if a file has changed. If the calculated binhash is not the same
-as that stored in the manifest the slower but robust MD5 hash is calculated. 
-Whenever a hash changes the updated value is stored in the manifest file.
+There are two hashes because ``binhash`` is fast and size independent designed 
+just to detect if a file has changed. If the calculated binhash differs from
+the value stored in the manifest, the slower but more robust MD5 hash is calculated to verify the change. 
+Whenever a hash changes, the updated value is stored in the manifest file. 
+To configure the hash algorithms used in the manifest, see the :ref:`manifests-config` section in :ref:`config`.
 
 Experiment tracking
 ===================
