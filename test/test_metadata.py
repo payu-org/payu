@@ -16,7 +16,7 @@ from payu.metadata import DO_NOT_EDIT_COMMENT, CAN_EDIT_COMMENT, PLEASE_UPDATE_C
 from payu.metadata import PARENT_UUID_FIELD, PARENT_BRANCH_TIME_FIELD, PARENT_HASH_FIELD, UUID_FIELD, HARD_SWEPT_UUID
 from payu.metadata import arrange_metadata, add_template_metadata_values, add_restart_field
 from payu.metadata import NAME_FIELD, EXPERIMENT_TIME_FIELD, RUN_ID_FIELD, RUN_NUMBER_FIELD, missing_text, RESTART_METADATA_FILENAME
-from payu.metadata import SKIP_RESTART_PROVENANCE_MSG
+from payu.metadata import SKIP_RESTART_PROVENANCE_MSG, SCHEMA_PATH, read_metadata_schema
 
 from test.common import cd
 from test.common import tmpdir, ctrldir, labdir, archive_dir
@@ -97,19 +97,15 @@ def mock_git_repo():
         mock_repo.return_value.get_origin_url.return_value = None
         mock_repo.return_value.get_user_info.return_value = None
 
-        with patch("requests.get") as mock_get:
-            # Mock request for json schema
-            mock_response = Mock()
-            mock_response.status_code = 200
-            mock_shema = YAML().load(Path(__file__).parent / "resources" / "mock_schema.yaml")
-            mock_response.json.return_value = mock_shema
-            mock_get.return_value = mock_response
+        # Mock the bundled json schema
+        mock_schema = YAML().load(Path(__file__).parent / "resources" / "mock_schema.yaml")
+        with patch("payu.metadata.read_metadata_schema", return_value=mock_schema) as mock_read:
 
             # Mock datetime (for created date)
             with patch('payu.metadata.datetime') as mock_date:
                 mock_date.now.return_value = datetime(2000, 1, 1)
 
-                yield mock_repo, mock_get, mock_date, mock_response
+                yield mock_repo, mock_read, mock_date, mock_schema
 
 @pytest.fixture
 def init_metadata():
@@ -507,7 +503,7 @@ def test_metadata_disable():
 def test_update_file_with_template_metadata_values(init_metadata, mock_git_repo):
     """ Test metadata is updated with set_template_values = True
         and test if metadata is valid against the schema"""
-    mock_repo, mock_get, mock_date, mock_response = mock_git_repo
+    mock_repo, mock_read, mock_date, mock_schema = mock_git_repo
 
     # Initialise Metadata
     metadata = init_metadata()
@@ -536,7 +532,30 @@ long_description: {placeholder_text} # Long description of the experiment (strin
 
     # Test metadata is valid against the schema
     metadata = YAML().load((ctrldir / 'metadata.yaml'))
-    jsonschema.validate(instance=metadata, schema=mock_response.json.return_value)
+    jsonschema.validate(instance=metadata, schema=mock_schema)
+
+
+def test_bundled_schema_is_the_pinned_version():
+    """ Test the schema bundled with payu is the version payu writes"""
+    schema = read_metadata_schema()
+
+    assert SCHEMA_PATH.name == f"{SCHEMA_VERSION}.json"
+    assert schema["properties"][SCHEMA_FIELD]["const"] == SCHEMA_VERSION
+    jsonschema.Draft202012Validator.check_schema(schema)
+
+
+def test_template_metadata_values_without_network():
+    """ Test template values come from the bundled schema, without network
+        access (e.g. on compute nodes)"""
+    metadata = CommentedMap({UUID_FIELD: METADATA_UUID, "name": "ctrldir-branch-cb793e91"})
+
+    # Any attempt to open a network connection fails the test
+    with patch("socket.socket.connect", side_effect=AssertionError("no network access")):
+        metadata = add_template_metadata_values(metadata)
+
+    assert metadata[SCHEMA_FIELD] == SCHEMA_VERSION
+    assert metadata["description"] == placeholder_text
+    assert metadata["long_description"] == placeholder_text
 
 
 @pytest.mark.parametrize(

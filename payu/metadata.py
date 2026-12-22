@@ -8,12 +8,13 @@ metadata
 """
 
 import io
-import requests
+import json
 import shutil
 import os
 import uuid
 import warnings
 from datetime import datetime
+from importlib.resources import files
 import cftime
 from pathlib import Path
 from typing import Optional, Union
@@ -56,9 +57,15 @@ RESTART_METADATA_YAML.default_flow_style = None
 
 # Metadata Schema
 SCHEMA_FIELD = "schema_version"
-SCHEMA_VERSION = "1-0-4" # SCHEMA_VERSION and SCHEMA_COMMIT_HASH should be updated together
+# SCHEMA_VERSION and SCHEMA_COMMIT_HASH should be updated together. When they are
+# updated, update the bundled metadata schema too: save the file at SCHEMA_URL as
+# payu/schema/experiment-metadata/<SCHEMA_VERSION>.json
+SCHEMA_VERSION = "1-0-4"
 SCHEMA_COMMIT_HASH = "6ac29573e75537cc4cbedb412ab08b8d4a8773cb" 
 SCHEMA_URL = f"https://raw.githubusercontent.com/ACCESS-NRI/schema/{SCHEMA_COMMIT_HASH}/au.org.access-nri/model/output/experiment-metadata/{SCHEMA_VERSION}.json"
+# The schema at SCHEMA_URL, bundled with payu so that it is read without network
+# access (e.g. on compute nodes)
+SCHEMA_PATH = files(__package__) / "schema" / "experiment-metadata" / f"{SCHEMA_VERSION}.json"
 placeholder_text = "__REPLACE_ME__"
 missing_text = "__DISABLED_OR_NOT_IMPLEMENTED__"
 
@@ -379,7 +386,7 @@ class Metadata:
                 metadata[EMAIL_FIELD] = email
 
         if set_template_values:
-            # Note that retrieving schema requires internet access
+            # The schema is read from the copy bundled with payu
             metadata = add_template_metadata_values(metadata)
 
         sorted_metadata = arrange_metadata(metadata)
@@ -548,20 +555,14 @@ class Metadata:
         print(f"Provenance information is written to restarts: {restart_metadata_path}")
 
 
-def get_schema_from_github():
-    """Retrieve metadata schema from github"""
-    response = requests.get(SCHEMA_URL)
-
-    if response.status_code == 200:
-        return response.json()
-    else:
-        print(f"Failed to fetch schema from {SCHEMA_URL}")
-    return response.json() if response.status_code == 200 else {}
+def read_metadata_schema() -> dict:
+    """Read the metadata schema bundled with payu (a copy of SCHEMA_URL)"""
+    return json.loads(SCHEMA_PATH.read_text())
 
 
 def add_template_metadata_values(metadata: CommentedMap) -> None:
     """Add in templates for un-set metadata values"""
-    schema = get_schema_from_github()
+    schema = read_metadata_schema()
     new_comments = []
     anchor_key = None
     anchor_description = ""
