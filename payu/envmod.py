@@ -63,6 +63,14 @@ def check_for_mpirun(user_added_paths, mpi_runcmd):
     if mpi_path is None:
         raise errors.PayuConfigError(MPI_NOT_FOUND_HELP)
 
+    # Emit a warning if more than one mpirun path is found
+    mpi_dir = os.path.dirname(mpi_path)
+    remaining_paths = [p for p in search_paths.split(os.pathsep) if p != mpi_dir]
+    another_mpi_path = shutil.which(mpi_runcmd, path=os.pathsep.join(remaining_paths))
+    if another_mpi_path:
+        warnings.warn(f"Multiple mpirun executable found, including {mpi_path} and {another_mpi_path}.\n"
+                      f"Using the first found for MPI runs.")
+
     print(f'payu: Found mpirun executable at {mpi_path}.')
 
 
