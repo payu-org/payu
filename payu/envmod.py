@@ -65,7 +65,8 @@ def check_for_mpirun(user_added_paths, mpi_runcmd):
         if found:
             # Resolve symbolic links and avoid duplicate executable paths
             found = os.path.realpath(found)
-            mpi_paths.append(found) if found not in mpi_paths else None
+            if found not in mpi_paths:
+                mpi_paths.append(found) 
 
     if len(mpi_paths) == 0:
         raise errors.PayuConfigError(MPI_NOT_FOUND_HELP)
@@ -75,7 +76,7 @@ def check_for_mpirun(user_added_paths, mpi_runcmd):
             f"Multiple {mpi_runcmd} executable found: {mpi_paths}. Using the first one found."
         )
 
-    print(f'payu: Found mpirun executable at {mpi_paths[0]}.')
+    print(f'payu: Found {mpi_runcmd} executable at {mpi_paths[0]}.')
 
 
 
