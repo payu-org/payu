@@ -1,4 +1,5 @@
 # --- Build a Workflow class to manage the workflow of postarchive, postscript, sync jobs ---
+from payu.fsops import is_postarchive_enabled
 
 class Workflow:
     """Class to manage the workflow of run, postarchive, postscript, sync, catalog jobs."""
@@ -13,9 +14,7 @@ class Workflow:
         If skip_step is provided, that step will be skipped in the workflow."""
         workflow_steps = dict()
 
-        if (skip_step != 'postarchive' and
-            config.get('postarchive', {}).get('enable', True) and
-            config.get('collate', {}).get('enable', True)):
+        if skip_step != 'postarchive' and is_postarchive_enabled(config):
             workflow_steps['postarchive'] = None
         if skip_step != 'postscript' and config.get('postscript', None):
             workflow_steps['postscript'] = None

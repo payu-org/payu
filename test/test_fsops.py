@@ -6,7 +6,7 @@ from pathlib import Path
 
 # import payu packages
 from payu.fsops import atomic_write_file, movetree, list_sorted_archive_dirs, get_size, resolve_script_template
-from payu.fsops import read_config, resolve_file_path_with_symlink
+from payu.fsops import read_config, resolve_file_path_with_symlink, _migrate_collate_config
 
 # import some common variables for testing
 from .common import tmpdir, ctrldir, testdir, labdir, archive_dir, make_all_files, write_config
@@ -308,3 +308,70 @@ def test_resolve_file_path_outside_symlink_target(setup_test_dir):
 
     result = resolve_file_path_with_symlink(file_path, ctrldir)
     assert result == str(file_path)
+
+COLLATE_MIGRATED_CONFIG = {
+    "postarchive": {
+        "walltime": "00:30:00",
+        "ncpus": 2, 
+        "queue": "express", 
+        "mom": {"enable": True, 
+                "exe": "mppnccombine"},
+    }
+}
+
+@pytest.mark.parametrize(
+    "pre_config",
+    [
+        # Collate config exists, postarchive config does not exist
+        ({
+            "collate": {"enable": True, 
+                    "walltime": "00:30:00",
+                    "ncpus": 2,
+                    "queue": "express",
+                    "exe": "mppnccombine"}
+        }),
+
+        # Collate config doesn't exist, postarchive config exists
+        (COLLATE_MIGRATED_CONFIG),
+
+        # Collate config is only 'true' and use collate_ prefix, postarchive doesn't exist
+        ({
+            "collate": True,
+            "collate_walltime": "00:30:00",
+            "collate_ncpus": 2,
+            "collate_queue": "express",
+            "collate_exe": "mppnccombine"
+        }),
+    ],
+)
+def test__migrate_collate_config(pre_config):
+    """Test that the _migrate_collate_config function correctly migrates collate config to postarchive config."""
+    
+    assert _migrate_collate_config(pre_config) == COLLATE_MIGRATED_CONFIG["postarchive"]
+
+
+def test__migrate_collate_config_skip_when_overlap():
+    """Test that the _migrate_collate_config function skips migration a key 
+    if it already exists in the postarchive config."""
+    pre_config = {
+        "collate": {"enable": True, 
+                    "walltime": "01:00:00",
+                    "queue": "copyq",
+                    "exe": "mppnccombine-fast"},
+        "postarchive": {"walltime": "00:30:00",
+                        "ncpus": 2,
+                        "queue": "express",
+                        "mom": {"enable": True,
+                                "exe": "mppnccombine"}
+        }
+    }
+
+    with pytest.warns(UserWarning) as record:
+        result = _migrate_collate_config(pre_config) 
+    assert result == COLLATE_MIGRATED_CONFIG["postarchive"]
+    assert "collate" not in pre_config
+
+    messages = [str(w.message) for w in record]
+    assert any("The collate options in config.yaml are deprecated." in msg for msg in messages)
+    for key in ["walltime", "enable", "exe"]:
+        assert any(f"Skip migrating collate option '{key}'" in msg for msg in messages)

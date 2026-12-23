@@ -46,19 +46,7 @@ def runcmd(model_type=None, config_path=None, init_run=None,
                                 dir_path=dir_path,
                                 exist_workflow=exist_workflow)
 
-    # Ensure backward compatibility with collate config
-    if 'collate' in pbs_config:
-        collate_config = pbs_config.pop('collate')
-        postarchive_config = {
-            key: collate_config.pop(key)
-            for key in ('walltime', 'mem', 'ncpus', 'queue', 'jobname')
-            if key in collate_config
-        }
-        postarchive_config['mom'] = collate_config
-        pbs_config['postarchive'] = postarchive_config
-
     postarchive_config = pbs_config.get('postarchive', {})
-    
     # The mpi flag implies using mppnccombine-fast
     mpi = postarchive_config.get('collate', {}).get('mpi', False)
 
