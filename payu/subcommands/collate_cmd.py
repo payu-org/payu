@@ -4,6 +4,7 @@
 import argparse
 import os
 from pathlib import Path
+import warnings
 
 # Local
 from payu import cli
@@ -12,7 +13,6 @@ from payu.laboratory import Laboratory
 import payu.subcommands.args as args
 from payu.telemetry import record_run
 from payu.fsops import read_config, str_to_bool
-import payu.errors as errors
 from payu.workflow import Workflow
 
 title = 'collate'
@@ -25,9 +25,11 @@ arguments = [args.model, args.config, args.initial, args.laboratory,
 def runcmd(model_type=None, config_path=None, init_run=None, 
            lab_path=None, dir_path=None, dry_run=False, depends_on=None, 
            exist_workflow=False, script_template=None):
+    
+    warnings.warn("`payu collate` is deprecated and will be removed in a future release.\n"
+                  f"Please use `payu postarchive` instead.")
 
     pbs_config = read_config(config_path)
-
 
     pbs_vars = cli.set_env_vars(init_run=init_run,
                                 lab_path=lab_path,
@@ -103,7 +105,7 @@ def runcmd(model_type=None, config_path=None, init_run=None,
 
     # Submit the collation job and write queue job file
     job_id = cli.submit_job('payu-collate', pbs_config, pbs_vars, expt=expt, 
-                current_run = init_run, job_type='collate',
+                current_run = init_run, job_type='postarchive',
                 dry_run=dry_run, depends_on=depends_on)
     return job_id
     
@@ -122,16 +124,14 @@ def runscript(**run_args):
     lab = Laboratory(run_args.model_type,
                      run_args.config_path,
                      run_args.lab_path)
-    expt = Experiment(lab)
-    # Set the counters to keep the run number for sync job file
-    expt.set_counters(keep_run_number=True)
+    expt = Experiment(lab, keep_run_number=True)
 
     # Initialise the Workflow class to manage the workflow
     workflow = Workflow.read_config(expt.config, run_number=expt.counter, skip_step='postarchive')
     
     try:
         # Collate the model output
-        expt.collate()
+        expt.postarchive()
 
         # If collation succeeds, then collate_status is set to 0
         collate_status = 0
@@ -144,7 +144,7 @@ def runscript(**run_args):
     
     finally:
         # Record collation job information into job file
-        job_file_path = expt.get_job_file(type='collate')
+        job_file_path = expt.get_job_file(type='postarchive')
 
         # Record the collation status (duration time and success/failure) in the job file
         record_run(
@@ -154,7 +154,7 @@ def runscript(**run_args):
             config=expt.config,
             file_path=job_file_path,
             archive_path=Path(expt.archive_path),
-            type="collate",
+            type="postarchive",
             stage="exited"
         )
 

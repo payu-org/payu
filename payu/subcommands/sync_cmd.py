@@ -107,9 +107,7 @@ def runscript(**run_args):
     lab = Laboratory(run_args.model_type,
                      run_args.config_path,
                      run_args.lab_path)
-    expt = Experiment(lab)
-    # Set the counters to keep the run number for sync job file
-    expt.set_counters(keep_run_number=True)
+    expt = Experiment(lab, keep_run_number=True)
 
     try:
         expt.sync()

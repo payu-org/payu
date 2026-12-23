@@ -99,7 +99,7 @@ def runcmd(model_type=None, config_path=None, init_run=None,
             pass
 
     # TODO: calcualte default memory request based on ncpus and platform
-    pbs_config['mem'] = postarchive_config.get('mem', '20GB')
+    pbs_config['mem'] = postarchive_config.get('mem', '2GB')
 
     # Disable hyperthreading
     qsub_flags = []
@@ -123,7 +123,7 @@ def runcmd(model_type=None, config_path=None, init_run=None,
 
     # Submit the postarchive job and write queue job file
     job_id = cli.submit_job('payu-postarchive', pbs_config, pbs_vars, expt=expt, 
-                current_run = int(init_run) if init_run is not None else None, type='postarchive',
+                current_run = init_run, job_type='postarchive',
                 dry_run=dry_run, depends_on=depends_on)
     return job_id
     
@@ -142,7 +142,7 @@ def runscript(**run_args):
     lab = Laboratory(run_args.model_type,
                      run_args.config_path,
                      run_args.lab_path)
-    expt = Experiment(lab)
+    expt = Experiment(lab, keep_run_number=True)
 
     # Initialise the Workflow class to manage the workflow
     workflow = Workflow.read_config(expt.config, run_number=expt.counter, skip_step='postarchive')

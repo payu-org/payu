@@ -74,7 +74,7 @@ def timeit(time_name):
 class Experiment(object):
     def __init__(self, lab, reproduce=None, force=False, metadata_off=False, config_path=None, 
                  is_new_experiment=False, keep_uuid=False, set_template_values=False, parent_info=None,
-                 runlog_off=False, repeat=False):
+                 runlog_off=False, repeat=False, keep_run_number=False):
         self.init_timings()
         self.lab = lab
         self.config_path = config_path
@@ -122,7 +122,7 @@ class Experiment(object):
         self.init_models()
 
         self.set_expt_pathnames()
-        self.set_counters()
+        self.set_counters(keep_run_number=keep_run_number)
 
         for model in self.models:
             model.set_input_paths()
@@ -262,7 +262,7 @@ class Experiment(object):
         else:
             self.model = None
 
-    def set_counters(self, keep_run_number=False):
+    def set_counters(self, keep_run_number):
 
         current_counter = os.environ.get('PAYU_CURRENT_RUN')
         self.counter = int(current_counter) if current_counter is not None else None
@@ -951,7 +951,7 @@ class Experiment(object):
         for model in self.models:
             pa_config_submodel = postarchive_config.get(model.model_type, {})
             if not pa_config_submodel.get('enable', True):
-                logger.info(f'Payu: postarchive process is disabled for submodel {model.model_type}.')
+                print(f'Payu: postarchive process is disabled for submodel {model.model_type}.')
             else:
                 postarchive_output = model.postarchive(pa_config_submodel)
                 if model.model_type == "mom" and postarchive_output is not None:

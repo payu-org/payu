@@ -524,7 +524,7 @@ Postprocessing
 By default, payu submits all *enabled* postprocessing jobs automatically after the model 
 run has completed. Postprocessing includes:
 
-- collate
+- postarchive for various submodels (e.g., collate for ocean model, splitnc for sea-ice model, um2nc for UM model)
 - postscript
 - sync
 - intake-catalog generation
@@ -532,48 +532,51 @@ run has completed. Postprocessing includes:
 These jobs can also be run manually if required.
 When payu submits postprocessing jobs, it adds job dependencies to ensure that they run in the correct order:: 
 
-   collate -> postscript -> sync -> catalog
+   postarchive -> postscript -> sync -> catalog
 
 If a postprocessing job failed, any subsequent job(s) will be terminated and removed from the queue.
 You can use ``payu status`` to check the status of all postprocessing jobs.
 To clean up postprocessing jobs that have been killed, please run ``payu status --update`` once.
 
 
-Collate
+Postarchive
 --------
 
 Model output in parallel jobs is sometimes divided across several files, which
-can be inconvenient for analysis. Payu offers a ``collate`` subcommand to
-collate these separated files into a single file. This is only necessary, and 
-supported, for some models.
+can be inconvenient for analysis. Payu offers a ``postarchive`` subcommand to process 
+the output files from supported submodels. This includes:
 
-For most jobs, collation is called automatically. But if you need to manually
-collate output from run ``K``, type the following::
+  - **Collation**: Combine separated tiles into a single file for MOM6 models.
+  - **Sea ice output splitting**: Split sea ice output into single varibale files for CICE models.
+  - **UM file conversion**: Convert Unified Model (UM) atmosphere fileds files into netCDF format for UM models.
 
-   payu collate -i K
+For most jobs, postarchive is called automatically. But if you need to manually
+process output from run ``K``, type the following::
 
-This will also collate restart ``K-1`` if ``restart: true`` in the ``collate``
-section of the configuration file.
+   payu postarchive -i K
 
-Alternatively you can directly specify a directory name containing the uncollated files 
+This will also collate restart ``K-1`` if ``restart: true`` in the ``mom``
+section under ``postarchive`` section of the configuration file.
+
+Alternatively you can directly specify a directory name for the postarchive jobs 
 (e.g., ``archive/restart001/ocean``)::
 
-  payu collate -d dir_name
+  payu postarchive -d dir_name
 
 This is useful when the data files have been moved out of the payu
-directory structure, or if you need to collate restart files, which is
+directory structure, or if you need to process (such as collate) the restart files, which is
 necessary when changing processor layout.
 
 If the uncollated files have been moved outside the original experiment directory,
 the original configuration file may need to be provided explicitly
 using the ``-c`` option::
 
-  payu collate -d dir_name -c /path/to/config.yaml
+  payu postarchive -d dir_name -c /path/to/config.yaml
 
 This allows payu to use the collation settings from the specified ``config.yaml``
 while reading the uncollated files from the directory provided with ``-d``.
 
-When ``payu collate`` is called, payu will submit the subsequent postscript and sync jobs 
+When ``payu postarchive`` is called, payu will submit the subsequent postscript and sync jobs 
 after collation has completed, if they are enabled in the configuration file. 
 
 Postscript

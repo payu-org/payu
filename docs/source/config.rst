@@ -332,14 +332,64 @@ Archiving
       ``compress_logs`` (*Default:* ``True``)
             Compress model log files into a tarball. Currently only implemented for CICE4.
 
+Postarchive
+-----------
+Postarchive steps can be configured independently of model runs. 
+Payu supports several postarchive functions, including collation for ocean models, 
+CICE output splitting, UM file conversion, and metadata updates.
+..  (hereafter addmeta).
+
+You may configure the postarchive under the ``postarchive`` section in the configuration file. 
+HPC resource requirements are defined at the top level of this section, which represent 
+the total HPC resources required by all enabled postarchive steps.
+..  (excluding addmeta).
+.. The addmeta step runs directly on the login node and does not require an HPC job submission. 
+
+An example of postarchive section is::
+
+   postarchive:
+      # top-level HPC resource requirements
+      queue: normal
+      walltime: 00:30:00
+      mem: 2GB
+      ncpus: 4
+
+      mom:
+         enable: true
+         restart: true
+         exe: mppnccombine
+
+      cice5:
+         enable: true
+         shared_vars:
+         - uarea
+         - tmask
+         - tarea
+         excluded_vars:
+         - VGRD.
+         additional_flags:
+         - --use-esm1p6-filenames
+         
+      um:
+         enable: true
+         model_driver: esm1p6
+
+``queue`` (*Default:* ``copyq``)
+   PBS queue used for postarchive jobs.
+
+``walltime``
+   Time required for postarchive jobs.
+
+``mem`` (*Default:* ``2GB``)
+   Memory required for postarchive jobs..
+
+``ncpus``
+   Number of cpus required for postarchive jobs.
 
 Collation
----------
+^^^^^^^^^
 
-Collation scheduling can be configured independently of model runs. Not all
-models support, or indeed require, collation. Collation is currently supported
-for MITgcm and any of the FMS based models (MOM, GOLD, SIS).
-
+Collation is currently supported for MITgcm and any of the FMS based models (MOM, GOLD, SIS).
 The collate process joins a number of smaller files which contain different
 parts of the model grid together into target output files.
 
@@ -355,25 +405,13 @@ mppnccombine-fast_
 
 .. _mppnccombine-fast: https://github.com/coecms/mppnccombine-fast
 
-Collate options are specified as sub-options within a separate ``collate``
-namespace:
+Collate options are specified as sub-options within a separate ``mom``
+namespace in the ``postarchive`` section:
 
 ``enable`` (*Default: True*)
    Flag to enable/disable collation
 
-``queue`` (*Default:* ``copyq``)
-   PBS queue used for collation jobs.
-
-``walltime``
-   Time required for output collation.
-
-``mem`` (*Default:* ``2GB``)
-   Memory required for output collation.
-
 FMS based model only options:
-
-``ncpus``
-   Number of cpus used for collation.
 
 ``ignore``
    Ignore these target files during collation. This can either be a single
@@ -402,6 +440,39 @@ FMS based model only options:
    When ``mpi`` is ``True`` it is also possible to still use multiple threads
    by specifying this option. The number of cpus used for each collation thread
    is then ``ncpus / nthreads``
+
+CICE output splitting
+^^^^^^^^^^^^^^^^^^^^^
+
+For CICE models, payu can split the sea ice NetCDF output into separate files for individual variables.
+You may configure this step in the ``cice5`` section of the ``postarchive`` namespace.
+
+``enable`` (*Default: True*)
+   Flag to enable/disable splitting of CICE output files.
+
+``shared_vars``
+   List of variables to include in every split output file. These variables are shared across all output files.
+
+``excluded_vars``
+   List of variables to exclude from the splitting process.
+
+``additional_flags``
+   List of additional command-line flags to pass to the CICE output splitting command.
+
+
+UM file conversion
+^^^^^^^^^^^^^^^^^^^^^
+
+For UM models, payu can convert the UM atmosphere field files into NetCDF format.
+You may configure this step in the ``um`` section of the ``postarchive`` namespace.
+
+``enable`` (*Default: True*)
+   Flag to enable/disable conversion of UM atmosphere field files into NetCDF format.
+
+``model_driver``
+   Specify the UM model driver to use for the conversion, such as ``esm1p5`` or ``esm1p6``.
+   This is required for the UM file conversion program to run successfully.
+
 
 Syncing outputs
 ---------------

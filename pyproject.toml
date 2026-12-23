@@ -39,6 +39,7 @@ dependencies = [
     "pint",
     "hpcpy >=0.13.0",
     "lxml==6.2.0", # Temporarily pin lxml to 6.2.0 because it doesn't support python3.15
+    "splitnc",
 ]
 
 [project.optional-dependencies]

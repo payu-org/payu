@@ -124,11 +124,11 @@ class UnifiedModel(Model):
 
         cmd = ['um2nc', 'driver']
 
-        um2nc_model = pa_config.get("model", None)
-        if not um2nc_model:
-            raise errors.PayuConfigError("No model specified for um2nc command.")
+        um2nc_model_driver = pa_config.get("model_driver", None)
+        if not um2nc_model_driver:
+            raise errors.PayuConfigError("No model driver specified for um2nc command.")
 
-        cmd.extend([um2nc_model, output_dir])
+        cmd.extend([um2nc_model_driver, output_dir])
 
         if pa_config.get('delete_ff', True):
             cmd += ['--delete-ff']
@@ -143,6 +143,7 @@ class UnifiedModel(Model):
             cmd.extend(additional_flags)
 
         try:
+            print(f"Running um2nc command: {' '.join(cmd)}")
             subprocess.run(cmd, check=True)
         except (subprocess.CalledProcessError, FileNotFoundError) as e:
             warnings.warn(f"um2nc failed converting UM output in "

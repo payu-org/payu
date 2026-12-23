@@ -1,4 +1,4 @@
-# --- Build a Workflow class to manage the workflow of collate, postscript, sync jobs ---
+# --- Build a Workflow class to manage the workflow of postarchive, postscript, sync jobs ---
 
 class Workflow:
     """Class to manage the workflow of run, postarchive, postscript, sync, catalog jobs."""
@@ -13,8 +13,8 @@ class Workflow:
         If skip_step is provided, that step will be skipped in the workflow."""
         workflow_steps = dict()
 
-        if skip_step != 'postarchive' and all(
-            config.get('postarchive', {}).get('enable', True),
+        if (skip_step != 'postarchive' and
+            config.get('postarchive', {}).get('enable', True) and
             config.get('collate', {}).get('enable', True)):
             workflow_steps['postarchive'] = None
         if skip_step != 'postscript' and config.get('postscript', None):
