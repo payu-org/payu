@@ -113,13 +113,16 @@ class UnifiedModel(Model):
         for f_path in glob.glob(os.path.join(self.work_path, 'aiihca.da*')):
             os.remove(f_path)
 
-    def postarchive(self, pa_config):
+    def postarchive(self, pa_config=None):
         """
         Convert UM atmosphere fields files to netCDF using um2nc
         (https://github.com/ACCESS-NRI/um2nc-standalone). By default the
         fields files are deleted after a successful conversion to save space;
         set delete_ff: false to keep them for testing.
         """
+        if not pa_config:
+            return
+        
         output_dir = str(self.expt.output_path)
 
         cmd = ['um2nc', 'driver']

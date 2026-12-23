@@ -345,5 +345,5 @@ class AccessEsm1p6(IntakeMixin, Model):
     def set_model_output_paths(self):
         pass
 
-    def postarchive(self, pa_config):
+    def postarchive(self, pa_config=None):
         pass

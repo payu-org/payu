@@ -8,9 +8,8 @@ import payu
 import cftime
 from payu.models.cesm_cmeps import restart_error_msg
 
-from test.common import cd, tmpdir, ctrldir, labdir, workdir, write_config, config_path
+from test.common import cd, ctrldir, labdir, write_config, config_path
 from test.common import config as config_orig
-from test.common import make_inputs, make_exe
 from test.common import list_expt_archive_dirs, make_expt_archive_dir, remove_expt_archive_dirs
 
 MODEL = 'access-om3'
@@ -623,7 +622,7 @@ def test_collate_returns_mapping(cmeps_model):
          patch("payu.models.cesm_cmeps.fms_collate", return_value=expected_mapping) as mock_collate:
 
         model.components = {"ocn": "mom"}
-        result = model.collate()
+        result = model.postarchive()
 
     assert result == expected_mapping
     mock_collate.assert_called_once_with(model)

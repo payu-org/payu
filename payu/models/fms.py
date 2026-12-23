@@ -383,6 +383,6 @@ class Fms(Model):
 
         shutil.move(self.work_restart_path, self.restart_path)
 
-    def postarchive(self, pa_config):
+    def postarchive(self, pa_config=None):
         mapping_collate_dict = fms_collate(self)
         return mapping_collate_dict

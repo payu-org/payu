@@ -374,7 +374,7 @@ class CesmCmeps(IntakeMixin, Model):
 
         return sorted(restart_files)
 
-    def postarchive(self, pa_config):
+    def postarchive(self, pa_config=None):
         # .setup is not run when collate is called so need to get components
         self.get_runconfig(self.control_path)
         self.get_components()

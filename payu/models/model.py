@@ -356,7 +356,7 @@ class Model(object):
             if len(os.listdir(path)) == 0:
                 os.rmdir(path)
 
-    def postarchive(self, pa_config):
+    def postarchive(self, pa_config=None):
         """Collate any tiled output into a single file."""
         raise NotImplementedError
 

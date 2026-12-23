@@ -1,10 +1,10 @@
 import os
 from unittest.mock import MagicMock
 import pytest
-from payu.subcommands import collate_cmd, postscript_cmd, sync_cmd
+from payu.subcommands import postarchive_cmd, postscript_cmd, sync_cmd
 
 
-def mock_experiment(lab):
+def mock_experiment(lab, keep_run_number=True):
     """ A mock experiment object with return values for counters and set_userscript_env_vars """
     experiment = MagicMock()
     experiment.scheduler_name = "pbs"
@@ -15,7 +15,7 @@ def mock_experiment(lab):
 @pytest.mark.parametrize(
     "command_mod, config",
     [
-        (collate_cmd, {"collate": {}}),
+        (postarchive_cmd, {"postarchive": {}}),
         (postscript_cmd, {"postscript": "postscript.sh"}),
         (sync_cmd, {"sync": {}}),
     ],
@@ -48,7 +48,7 @@ def test_postscript_runcmd_updates_current_run_before_experiment_init(monkeypatc
 
     current_run_seen_by_experiment = []
 
-    def experiment_stub(lab):
+    def experiment_stub(lab, keep_run_number=True):
         current_run_seen_by_experiment.append(os.environ["PAYU_CURRENT_RUN"])
         return mock_experiment(lab)
 

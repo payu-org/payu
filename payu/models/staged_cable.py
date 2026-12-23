@@ -280,7 +280,7 @@ configuration log."""
 
         super(StagedCable, self).archive()
 
-    def postarchive(self, pa_config):
+    def postarchive(self, pa_config=None):
         pass
 
     def _save_configuration_log(self):

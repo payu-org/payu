@@ -368,11 +368,14 @@ class Cice(Model):
         for file in log_files:
             os.remove(file)
 
-    def postarchive(self, pa_config):
+    def postarchive(self, pa_config=None):
         """
         Split CICE history output into single-variable files using
         splitnc (https://github.com/ACCESS-NRI/splitnc). The original
         iceh-* files are removed only if splitnc succeeds."""
+        if not pa_config:
+            return
+        
         icefiles = sorted(glob.glob(os.path.join(self.expt.output_path, 'ice', 'iceh-*')))
 
         # Only run splitnc if unprocessed ice files exist (avoid reruns)
