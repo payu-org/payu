@@ -58,10 +58,9 @@ RESTART_METADATA_YAML.default_flow_style = None
 # Metadata Schema
 SCHEMA_FIELD = "schema_version"
 # SCHEMA_VERSION and the bundled metadata schema should be updated together. 
-# The current schema version is defined atcommit hash 6ac29573e75537cc4cbedb412ab08b8d4a8773cb.
-#The schema is saved locally at payu/schema/experiment-metadata/<SCHEMA_VERSION>.json
+# The current schema version is defined at commit hash 6ac29573e75537cc4cbedb412ab08b8d4a8773cb.
+# The schema is saved locally at payu/schema/experiment-metadata/<SCHEMA_VERSION>.json
 SCHEMA_VERSION = "1-0-4"
-# The schema at SCHEMA_URL, bundled with payu so that it is read without network
 # access (e.g. on compute nodes)
 SCHEMA_PATH = files(__package__) / "schema" / "experiment-metadata" / f"{SCHEMA_VERSION}.json"
 placeholder_text = "__REPLACE_ME__"
@@ -554,7 +553,7 @@ class Metadata:
 
 
 def read_metadata_schema() -> dict:
-    """Read the metadata schema bundled with payu (a copy of SCHEMA_URL)"""
+    """Read the metadata schema bundled with payu"""
     return json.loads(SCHEMA_PATH.read_text())
 
 
