@@ -1,4 +1,5 @@
 import os
+import re
 
 import pytest
 from unittest.mock import patch
@@ -17,9 +18,9 @@ def mock_shutil_which():
     """Patch shutil.which so 'mpirun' can be found in a specific directory."""
     def fake_which(cmd, path):
         if cmd == 'mpirun':
-            if MPI_DIR in path.split(os.pathsep):
+            if MPI_DIR in path:
                 return MPI_PATH
-            if MPI_DIR2 in path.split(os.pathsep):
+            if MPI_DIR2 in path:
                 return MPI_PATH2
         return None
 
@@ -150,13 +151,17 @@ def test_check_for_mpirun(monkeypatch, mock_shutil_which,
         assert f'payu: Found mpirun executable at {MPI_PATH}.' in captured
 
 
-def test_check_for_mpirun_multiple_paths(monkeypatch, mock_shutil_which):
+def test_check_for_mpirun_multiple_paths(monkeypatch, mock_shutil_which, capsys):
     """Test that check_for_mpirun emits a warning when multiple mpirun paths are found."""
     monkeypatch.setenv('PATH', os.pathsep.join(['/server/env/path/', MPI_DIR2]))
+    monkeypatch.setattr(os.path, 'realpath', lambda x: x)  # Mock os.path.realpath to return the input path
 
-    expected_warning = f"Multiple mpirun executable found, including {MPI_PATH} and {MPI_PATH2}."
-    with pytest.warns(UserWarning, match=expected_warning):
-        check_for_mpirun(set(['/test/path', MPI_DIR, MPI_DIR2]), 'mpirun')
+    expected_warning = f"Multiple mpirun executable found: {[MPI_PATH, MPI_PATH2]}. Using the first one found."
+    with pytest.warns(UserWarning, match=re.escape(expected_warning)):
+        check_for_mpirun(set(['/test/path', MPI_DIR]), 'mpirun')
+
+    captured = capsys.readouterr().out
+    assert f'payu: Found mpirun executable at {MPI_PATH}.' in captured
 
 
 @patch('payu.envmod.subprocess.check_output')

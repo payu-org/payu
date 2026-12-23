@@ -54,24 +54,29 @@ def module_available():
 def check_for_mpirun(user_added_paths, mpi_runcmd):
     """Check if mpirun is available in the PATH."""
     # collect all mpirun paths from the user added PATH and $PATH itself
-    search_paths = os.pathsep.join([*user_added_paths, os.environ.get('PATH', '')])
+    search_paths = [
+        p for p in [*(user_added_paths or []), 
+                    *os.environ.get('PATH', '').split(os.pathsep)] 
+        if p]
 
-    # Use shutil.which to find the first mpirun in the search paths
-    mpi_path = shutil.which(mpi_runcmd, path=search_paths)
+    mpi_paths = []
+    for search_path in search_paths:
+        found = shutil.which(mpi_runcmd, path=search_path)
+        if found:
+            # Resolve symbolic links and avoid duplicate executable paths
+            found = os.path.realpath(found)
+            mpi_paths.append(found) if found not in mpi_paths else None
 
-    # If mpirun paths are all None, raise error
-    if mpi_path is None:
+    if len(mpi_paths) == 0:
         raise errors.PayuConfigError(MPI_NOT_FOUND_HELP)
 
-    # Emit a warning if more than one mpirun path is found
-    mpi_dir = os.path.dirname(mpi_path)
-    remaining_paths = [p for p in search_paths.split(os.pathsep) if p != mpi_dir]
-    another_mpi_path = shutil.which(mpi_runcmd, path=os.pathsep.join(remaining_paths))
-    if another_mpi_path:
-        warnings.warn(f"Multiple mpirun executable found, including {mpi_path} and {another_mpi_path}.\n"
-                      f"Using the first found for MPI runs.")
+    if len(mpi_paths) > 1:
+        warnings.warn(
+            f"Multiple {mpi_runcmd} executable found: {mpi_paths}. Using the first one found."
+        )
 
-    print(f'payu: Found mpirun executable at {mpi_path}.')
+    print(f'payu: Found mpirun executable at {mpi_paths[0]}.')
+
 
 
 def get_modules_and_paths(cmd):
