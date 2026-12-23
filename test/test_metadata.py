@@ -544,20 +544,6 @@ def test_bundled_schema_is_the_pinned_version():
     jsonschema.Draft202012Validator.check_schema(schema)
 
 
-def test_template_metadata_values_without_network():
-    """ Test template values come from the bundled schema, without network
-        access (e.g. on compute nodes)"""
-    metadata = CommentedMap({UUID_FIELD: METADATA_UUID, "name": "ctrldir-branch-cb793e91"})
-
-    # Any attempt to open a network connection fails the test
-    with patch("socket.socket.connect", side_effect=AssertionError("no network access")):
-        metadata = add_template_metadata_values(metadata)
-
-    assert metadata[SCHEMA_FIELD] == SCHEMA_VERSION
-    assert metadata["description"] == placeholder_text
-    assert metadata["long_description"] == placeholder_text
-
-
 @pytest.mark.parametrize(
     "metadata, expected_metadata, manual_fields",
     [

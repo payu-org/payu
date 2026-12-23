@@ -57,12 +57,10 @@ RESTART_METADATA_YAML.default_flow_style = None
 
 # Metadata Schema
 SCHEMA_FIELD = "schema_version"
-# SCHEMA_VERSION and SCHEMA_COMMIT_HASH should be updated together. When they are
-# updated, update the bundled metadata schema too: save the file at SCHEMA_URL as
-# payu/schema/experiment-metadata/<SCHEMA_VERSION>.json
+# SCHEMA_VERSION and the bundled metadata schema should be updated together. 
+# The current schema version is defined atcommit hash 6ac29573e75537cc4cbedb412ab08b8d4a8773cb.
+#The schema is saved locally at payu/schema/experiment-metadata/<SCHEMA_VERSION>.json
 SCHEMA_VERSION = "1-0-4"
-SCHEMA_COMMIT_HASH = "6ac29573e75537cc4cbedb412ab08b8d4a8773cb" 
-SCHEMA_URL = f"https://raw.githubusercontent.com/ACCESS-NRI/schema/{SCHEMA_COMMIT_HASH}/au.org.access-nri/model/output/experiment-metadata/{SCHEMA_VERSION}.json"
 # The schema at SCHEMA_URL, bundled with payu so that it is read without network
 # access (e.g. on compute nodes)
 SCHEMA_PATH = files(__package__) / "schema" / "experiment-metadata" / f"{SCHEMA_VERSION}.json"
