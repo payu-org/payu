@@ -54,16 +54,30 @@ def module_available():
 def check_for_mpirun(user_added_paths, mpi_runcmd):
     """Check if mpirun is available in the PATH."""
     # collect all mpirun paths from the user added PATH and $PATH itself
-    search_paths = os.pathsep.join([*user_added_paths, os.environ.get('PATH', '')])
+    search_paths = [
+        p for p in [*(user_added_paths or []), 
+                    *os.environ.get('PATH', '').split(os.pathsep)] 
+        if p]
 
-    # Use shutil.which to find the first mpirun in the search paths
-    mpi_path = shutil.which(mpi_runcmd, path=search_paths)
+    mpi_paths = []
+    for search_path in search_paths:
+        found = shutil.which(mpi_runcmd, path=search_path)
+        if found:
+            # Resolve symbolic links and avoid duplicate executable paths
+            found = os.path.realpath(found)
+            if found not in mpi_paths:
+                mpi_paths.append(found) 
 
-    # If mpirun paths are all None, raise error
-    if mpi_path is None:
+    if len(mpi_paths) == 0:
         raise errors.PayuConfigError(MPI_NOT_FOUND_HELP)
 
-    print(f'payu: Found mpirun executable at {mpi_path}.')
+    if len(mpi_paths) > 1:
+        warnings.warn(
+            f"Multiple {mpi_runcmd} executable found: {mpi_paths}. Using the first one found."
+        )
+
+    print(f'payu: Found {mpi_runcmd} executable at {mpi_paths[0]}.')
+
 
 
 def get_modules_and_paths(cmd):
