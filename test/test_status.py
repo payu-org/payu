@@ -10,7 +10,7 @@ from unittest.mock import Mock, MagicMock
 from test.common import cd, tmpdir, labdir, write_config, ctrldir_basename, ctrldir, archive_dir
 
 from payu.status import (
-    _sort_run_jobs,
+    _sort_jobs_by_id_and_time,
     find_file_match,
     get_scheduler_log,
     find_scheduler_logs,
@@ -25,6 +25,7 @@ from payu.status import (
     parse_exit_status_from_logs,
     update_postscript_job_file,
     SUPPORTED_JOB_TYPES,
+    ACTIVE_JOB_TYPES,
     LABEL_WIDTH,
     LINE_WIDTH,
     RERUN_HELP,
@@ -237,66 +238,66 @@ def failed_job(tmp_path, request):
         )
 
 @pytest.fixture
-def archived_collate_jobs(tmp_path, request):
-    """Fixture to create a collate job files"""
+def archived_postarchive_jobs(tmp_path, request):
+    """Fixture to create a postarchive job files"""
     if request.param:
         files = []
-        # I design the test to have success collate run on run 0 and 2,
-        # And still running collate on run 1.
+        # I design the test to have success postarchive run on run 0 and 2,
+        # And still running postarchive on run 1.
         for i in [0, 2]:
             files.append(
                 write_job_file(
                     archive_path=tmp_path / "archive",
-                    job_id=f"test-collate-id-{i}",
+                    job_id=f"test-postarchive-id-{i}",
                     run_number=i,
                     job_data={
-                        "scheduler_job_id": f"test-collate-id-{i}",
+                        "scheduler_job_id": f"test-postarchive-id-{i}",
                         "scheduler_type": "pbs",
                         "metadata": {"uuid": "test-uuid"},
                         "payu_current_run": i,
                         "stage": "exited",
-                        "payu_collate_status": 0,
+                        "payu_postarchive_status": 0,
                         "timings": {
                             "payu_start_time": f"2025-08-1{i}T12:00:00"
                         }
                     },
-                    type="collate"
+                    type="postarchive"
                 )
             )
         return files
 
 @pytest.fixture
-def failed_collate_jobs(tmp_path, request):
-    """Fixture to create a failed collate job file for run 2"""
+def failed_postarchive_jobs(tmp_path, request):
+    """Fixture to create a failed postarchive job file for run 2"""
     if request.param:
         return write_job_file(
             archive_path=tmp_path / "archive",
-            job_id="test-collate-id-0failed",
+            job_id="test-postarchive-id-0failed",
             run_number=2,
             job_data={
-                "scheduler_job_id": "test-collate-id-0failed",
+                "scheduler_job_id": "test-postarchive-id-0failed",
                 "scheduler_type": "pbs",
                 "metadata": {"uuid": "test-uuid"},
                 "payu_current_run": 2,
                 "stage": "exited",
-                "payu_collate_status": 1,
+                "payu_postarchive_status": 1,
                 "timings": {
                     "payu_start_time": "2025-08-12T09:00:00"
                 }
             },
-            type="collate"
+            type="postarchive"
         )
 
 @pytest.fixture
-def running_collate_jobs(tmp_path, request):
-    """Fixture to create a running collate job file for run 1"""
+def running_postarchive_jobs(tmp_path, request):
+    """Fixture to create a running postarchive job file for run 1"""
     if request.param:
         return write_job_file(
             archive_path=tmp_path / "archive",
-            job_id="test-collate-id-running",
+            job_id="test-postarchive-id-running",
             run_number=1,
             job_data={
-                "scheduler_job_id": "test-collate-id-1",
+                "scheduler_job_id": "test-postarchive-id-1",
                 "scheduler_type": "pbs",
                 "metadata": {"uuid": "test-uuid"},
                 "payu_current_run": 1,
@@ -305,7 +306,7 @@ def running_collate_jobs(tmp_path, request):
                     "payu_start_time": "2025-08-11T09:00:00"
                 }
             },
-            type="collate"
+            type="postarchive"
         )
 
 @pytest.mark.parametrize(
@@ -487,10 +488,10 @@ def expected_failed_job_info():
         'start_time': '2025-08-13T12:00:00'
     }
 
-def expected_running_collate_job_info(run_number):
+def expected_running_postarchive_job_info(run_number):
     return {
         'depends_on': None,
-        'job_id': f'test-collate-id-{run_number}',
+        'job_id': f'test-postarchive-id-{run_number}',
         'stage': 'running',
         'exit_status': None,
         'stderr_file': None,
@@ -498,10 +499,10 @@ def expected_running_collate_job_info(run_number):
         'start_time': f'2025-08-1{run_number}T09:00:00'
     }
 
-def expected_collate_job_info(run_number):
+def expected_postarchive_job_info(run_number):
     return {
         'depends_on': None,
-        'job_id': f'test-collate-id-{run_number}',
+        'job_id': f'test-postarchive-id-{run_number}',
         'stage': 'exited',
         'exit_status': 0,
         'stderr_file': None,
@@ -509,10 +510,10 @@ def expected_collate_job_info(run_number):
         'start_time': f'2025-08-1{run_number}T12:00:00'
     }
 
-def expected_failed_collate_job_info():
+def expected_failed_postarchive_job_info():
     return {
         'depends_on': None,
-        'job_id': "test-collate-id-0failed",
+        'job_id': "test-postarchive-id-0failed",
         'stage': 'exited',
         'exit_status': 1,
         'stderr_file': None,
@@ -646,26 +647,26 @@ def test_build_job_info_latest(tmp_path, archive_jobs,
 
 
 @pytest.mark.parametrize(
-    "archive_jobs, running_collate_jobs, archived_collate_jobs, failed_collate_jobs, expected",
+    "archive_jobs, running_postarchive_jobs, archived_postarchive_jobs, failed_postarchive_jobs, expected",
     [
         (True, True, True, True,
         {
                 'runs': {
                     0: {'run': [expected_archive_job_info(0)],
-                        'collate': [expected_collate_job_info(0)]},
+                        'postarchive': [expected_postarchive_job_info(0)]},
                     1: {'run': [expected_archive_job_info(1)],
-                        'collate': [expected_running_collate_job_info(1)]},
+                        'postarchive': [expected_running_postarchive_job_info(1)]},
                     2: {'run': [expected_archive_job_info(2)],
-                        'collate': [expected_failed_collate_job_info(),
-                                    expected_collate_job_info(2)]}
+                        'postarchive': [expected_failed_postarchive_job_info(),
+                                    expected_postarchive_job_info(2)]}
                 }
             }),
     ],
-    indirect=["archive_jobs", "running_collate_jobs", "archived_collate_jobs", "failed_collate_jobs"]
+    indirect=["archive_jobs", "running_postarchive_jobs", "archived_postarchive_jobs", "failed_postarchive_jobs"]
 )
-def test_build_job_info_collate(tmp_path, archive_jobs, running_collate_jobs, 
-                                archived_collate_jobs, failed_collate_jobs, expected):
-    """ Test collate job info is correctly included in build_job_info."""
+def test_build_job_info_postarchive(tmp_path, archive_jobs, running_postarchive_jobs, 
+                                archived_postarchive_jobs, failed_postarchive_jobs, expected):
+    """ Test postarchive job info is correctly included in build_job_info."""
     # Mock expt.get_model_cur_expt_time() in build_job_info
     mock_expt = MagicMock()
     mock_expt.get_model_cur_expt_time.return_value = cftime.datetime(1901, 1, 15, 0, 30, 0)
@@ -685,8 +686,8 @@ def test_build_job_info_collate(tmp_path, archive_jobs, running_collate_jobs,
         'runs': {
             2: {
                 'run': expected['runs'][2]['run'],
-                # Should only include the lastest colalte job
-                'collate': [expected['runs'][2]['collate'][1]]}
+                # Should only include the lastest postarchive job
+                'postarchive': [expected['runs'][2]['postarchive'][1]]}
         }}
     assert latest_data == expected_latest
 
@@ -1042,7 +1043,7 @@ def test_get_job_file():
     expt.scheduler.get_job_id = Mock(return_value="12345")
 
     assert expt.get_job_file() == expt.archive_path / "payu_jobs" / "3" / "run" / "12345.json"
-    assert expt.get_job_file(type='collate') == expt.archive_path / "payu_jobs" / "3" / "collate" / "12345.json"
+    assert expt.get_job_file(type='postarchive') == expt.archive_path / "payu_jobs" / "3" / "postarchive" / "12345.json"
 
     shutil.rmtree(tmpdir)
 
@@ -1149,8 +1150,8 @@ def test_build_job_info_string_run_number(tmp_path, archive_jobs):
     assert all_runs == expected
 
 
-def test__sort_run_jobs():
-    """Test that _sort_run_jobs correctly sorts jobs by job_id and then start_time."""
+def test__sort_jobs_by_id_and_time():
+    """Test that _sort_jobs_by_id_and_time correctly sorts jobs by job_id and then start_time."""
     run_info = [
         {"job_id": "3", "start_time": "2025-06-03T09:00:00"},
         {"start_time": "2025-06-06T09:00:00"},
@@ -1158,7 +1159,7 @@ def test__sort_run_jobs():
         {"start_time": "2025-06-04T09:00:00"},
     ]
 
-    _sort_run_jobs(run_info)
+    _sort_jobs_by_id_and_time(run_info)
 
     assert run_info == [
         {"start_time": "2025-06-04T09:00:00"},
@@ -1389,17 +1390,18 @@ def test_build_and_display_all_job_types(tmp_path, capsys):
                     )
 
     # Check that all supported types are read in by build_job_info
+    # legacy job types are updated to be new names in active job types
     data = build_job_info(
         archive_path=archive_path,
         control_path=tmp_path / "control",
         expt=MagicMock(),
     )
-    assert list(data["runs"][run_number]) == SUPPORTED_JOB_TYPES
+    assert list(data["runs"][run_number]) == ACTIVE_JOB_TYPES
 
     # Assert that each job type is displayed properly
     display_job_info(data, archive_path)
     output = capsys.readouterr().out
-    for job_type in SUPPORTED_JOB_TYPES:
+    for job_type in ACTIVE_JOB_TYPES:
         assert f"{job_type.capitalize()} Info" in output
         assert f"  {f'Job ID:':<{LABEL_WIDTH}} {job_type}-job-id-{run_number}" in output
         assert f"  {f'Job File:':<{LABEL_WIDTH}} {job_file[job_type]}" in output
@@ -1418,24 +1420,24 @@ def make_job_dict(job_id, exit_status):
 def job_info_with_failures():
     """Build a job info data structure for three runs with a mix of job types and failures:
     - run 0: all jobs succeeded
-    - run 1: collate failed then succeeded on retry (latest ok), sync failed
-    - run 2: run, collate, postscript and sync jobs all failed
+    - run 1: postarchive failed then succeeded on retry (latest ok), sync failed
+    - run 2: run, postarchive, postscript and sync jobs all failed
     """
     return {
         "runs": {
             0: {
                 "run": [make_job_dict("run-0", 0)],
-                "collate": [make_job_dict("collate-0", 0)],
+                "postarchive": [make_job_dict("postarchive-0", 0)],
                 "sync": [make_job_dict("sync-0", 0)],
             },
             1: {
                 "run": [make_job_dict("run-1", 0)],
-                "collate": [make_job_dict("collate-1a", 1), make_job_dict("collate-1b", 0)],
+                "postarchive": [make_job_dict("postarchive-1a", 1), make_job_dict("postarchive-1b", 0)],
                 "sync": [make_job_dict("sync-1", 1)],
             },
             2: {
                 "run": [make_job_dict("run-2", 1)],
-                "collate": [make_job_dict("collate-2", 1)],
+                "postarchive": [make_job_dict("postarchive-2", 1)],
                 "postscript": [make_job_dict("postscript-2", 1)],
                 "sync": [make_job_dict("sync-2", 1)],
             },
@@ -1452,15 +1454,15 @@ def job_info_with_failures():
                 1: {"sync": [make_job_dict("sync-1", 1)]},
                 2: {
                     "run": [make_job_dict("run-2", 1)],
-                    "collate": [make_job_dict("collate-2", 1)],
+                    "postarchive": [make_job_dict("postarchive-2", 1)],
                     "postscript": [make_job_dict("postscript-2", 1)],
                     "sync": [make_job_dict("sync-2", 1)],
                 },
             },
         ),
         (
-            ["collate"],
-            {2: {"collate": [make_job_dict("collate-2", 1)]}},
+            ["postarchive"],
+            {2: {"postarchive": [make_job_dict("postarchive-2", 1)]}},
         ),
         (
             ["sync"],
@@ -1512,7 +1514,7 @@ Run   | Job type     | Error log
 1     | sync         | sync-1.o1000
 {dash}
 2     | run          | archive/run-2.o1000
-2     | collate      | collate-2.o1000
+2     | postarchive  | postarchive-2.o1000
 2     | postscript   | postscript-2.o1000
 2     | sync         | sync-2.o1000
 {sep}
@@ -1536,7 +1538,7 @@ def test_build_rerun_commands(job_info_with_failures):
     assert build_rerun_commands(data) == [
         (1, "sync", "payu sync -i 1"),
         (2, "run", "payu run -i 2"),
-        (2, "collate", "payu collate -i 2"),
+        (2, "postarchive", "payu postarchive -i 2"),
         (2, "postscript", "payu postscript -i 2"),
         (2, "sync", "payu sync -i 2"),
     ]
@@ -1563,14 +1565,14 @@ def test_ask_for_action_validate(monkeypatch, user_input, validation, answer):
     mock_text.return_value.ask.return_value = user_input
     monkeypatch.setattr("questionary.text", mock_text)
 
-    assert ask_for_action("collate", 2, "payu collate -i 2") == answer
+    assert ask_for_action("postarchive", 2, "payu postarchive -i 2") == answer
 
     validate = mock_text.call_args.kwargs["validate"]
     assert validate(user_input) == validation
 
     message = mock_text.call_args.args[0]
     assert message == (
-        "Re-submit 'collate' job for run 2 [payu collate -i 2] (y/n/e)?"
+        "Re-submit 'postarchive' job for run 2 [payu postarchive -i 2] (y/n/e)?"
     )
 
 

@@ -160,7 +160,7 @@ def make_payu_exe():
     bindir.mkdir(parents=True, exist_ok=True)
     exe_size = 199
     make_random_file(bindir/'payu-run', exe_size)
-    make_random_file(bindir/'payu-collate', exe_size)
+    make_random_file(bindir/'payu-postarchive', exe_size)
 
 
 def make_inputs():

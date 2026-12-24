@@ -374,6 +374,74 @@ def test_parse_collate(parser):
     assert len(args) == 0
 
 
+def test_parse_postarchive(parser):
+
+    cmd = 'postarchive'
+
+    run_cmd, args = parse_args(parser, f'payu {cmd}')
+
+    assert run_cmd.__module__ == 'payu.subcommands.{cmd}_cmd'.format(cmd=cmd)
+
+    assert args.pop('model_type') is None
+    assert args.pop('config_path') is None
+    assert args.pop('lab_path') is None
+    assert args.pop('init_run') is None
+    assert args.pop('dir_path') is None
+    assert args.pop('dry_run') is False
+    assert args.pop('script_template') is None
+
+    assert len(args) == 0
+
+    # Test long options
+    long_cmd = (
+        f"payu {cmd} "
+        "--model mom "
+        "--config path/to/config.yaml "
+        "--laboratory path/to/lab "
+        "--initial 99 "
+        "--directory path/to/files "
+        "--dry-run "
+        f"--script-template {USER_TEMPLATE} "
+    )
+
+    run_cmd, args = parse_args(parser, long_cmd)
+
+    assert run_cmd.__module__ == 'payu.subcommands.{cmd}_cmd'.format(cmd=cmd)
+
+    assert args.pop('model_type') == 'mom'
+    assert args.pop('config_path') == 'path/to/config.yaml'
+    assert args.pop('lab_path') == 'path/to/lab'
+    assert args.pop('init_run') == '99'
+    assert args.pop('dir_path') == 'path/to/files'
+    assert args.pop('dry_run') is True
+    assert args.pop('script_template')  == USER_TEMPLATE
+
+    assert len(args) == 0
+
+    # Test short options
+    short_cmd = (
+        f"payu {cmd} "
+        "-m mom "
+        "-c path/to/config.yaml "
+        "-l path/to/lab "
+        "-i 99 "
+        "-d path/to/files "
+    )
+    run_cmd, args = parse_args(parser, short_cmd)
+
+    assert run_cmd.__module__ == 'payu.subcommands.{cmd}_cmd'.format(cmd=cmd)
+
+    assert args.pop('model_type') == 'mom'
+    assert args.pop('config_path') == 'path/to/config.yaml'
+    assert args.pop('lab_path') == 'path/to/lab'
+    assert args.pop('init_run') == '99'
+    assert args.pop('dir_path') == 'path/to/files'
+    assert args.pop('dry_run') is False
+    assert args.pop('script_template') is None
+
+    assert len(args) == 0
+
+
 def test_parse_init(parser):
 
     cmd = 'init'

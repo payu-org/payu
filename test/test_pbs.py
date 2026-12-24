@@ -13,7 +13,7 @@ from payu.schedulers import pbs
 from payu.schedulers import index as scheduler_index
 from payu.schedulers.pbs import PBS
 import payu.errors as errors
-from payu.subcommands import run_cmd, collate_cmd, sync_cmd, catalog_cmd
+from payu.subcommands import run_cmd, postarchive_cmd, sync_cmd, catalog_cmd
 from payu.schedulers.pbs import SCRIPT_TEMPLATE
 from payu.fsops import resolve_script_template
 
@@ -649,12 +649,12 @@ def test_validate_memory_with_queue_limits_format(mock_get_queue_node_shape, pbs
     (None, CONFIG_TEMPLATE, CONFIG_TEMPLATE),
     (None, None, SCRIPT_TEMPLATE),
 ])
-def test_script_template_propagate_to_collate( 
+def test_script_template_propagate_to_postarchive( 
                             mock_cli_submit, 
                             monkeypatch,
                             cli_template, config_template, expected_template):
     """ This is an integrated test for the propagation behaviour of script template 
-    from run to collate/sync jobs. """
+    from run to postarchive/sync jobs. """
     job_config = {"project": "x00", 
                   "script_template": config_template, 
                   "walltime": "1:00:00", 
@@ -685,8 +685,8 @@ def test_script_template_propagate_to_collate(
         monkeypatch.setenv("PAYU_JOB_SCRIPT_TEMPLATE",
                         run_pbs_vars["PAYU_JOB_SCRIPT_TEMPLATE"])
 
-    # Collate/sync/catalog is submitted inside this run job
-    for module, submit in [(collate_cmd, collate_cmd.submit_collate),
+    # Postarchive/sync/catalog is submitted inside this run job
+    for module, submit in [(postarchive_cmd, postarchive_cmd.submit_postarchive),
                            (sync_cmd, sync_cmd.submit_sync),
                            (catalog_cmd, catalog_cmd.submit_catalog)]:
         mock_cli_submit.reset_mock()
@@ -733,5 +733,5 @@ def test_pbs_submit_use_templtate_from_vars(mock_get_user_groups, mock_check_exe
     submit_kwargs = mock_submit.return_value.submit.call_args.kwargs
     assert submit_kwargs["job_script"] == USER_TEMPLATE
 
-    # Confirm that the template is passed onto the job environment for subsequent jobs (collate/sync)
+    # Confirm that the template is passed onto the job environment for subsequent jobs (postarchive/sync)
     assert submit_kwargs["variables"]["PAYU_JOB_SCRIPT_TEMPLATE"] == USER_TEMPLATE 

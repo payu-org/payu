@@ -62,7 +62,7 @@ def test_read_config():
 
     config = payu.fsops.read_config(config_tmp)
 
-    assert(config.pop('collate') == {})
+    assert(config.pop('postarchive') == {})
     assert(config.pop('control_path') == os.getcwd())
     assert(config.pop('modules') == {})
     assert(config.pop('archive') == {})

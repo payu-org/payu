@@ -21,7 +21,9 @@ from payu.fsops import resolve_file_path_with_symlink
 
 logger = logging.getLogger(__name__)
 
-SUPPORTED_JOB_TYPES = ["run", "collate", "postscript", "sync", "catalog"]
+LEGACY_JOB_TYPES = ["collate"]
+ACTIVE_JOB_TYPES = ["run", "postarchive", "postscript", "sync", "catalog"]
+SUPPORTED_JOB_TYPES = ACTIVE_JOB_TYPES + LEGACY_JOB_TYPES
 
 LABEL_WIDTH = 18
 LINE_WIDTH = 40
@@ -150,7 +152,7 @@ def display_wait_time(qtime, stime) -> Optional[str]:
         print(f"  {f'{label}:':<{18}} {wait_time_str}")
     return wait_time_str
 
-def _sort_run_jobs(run_info_one_type):
+def _sort_jobs_by_id_and_time(run_info_one_type):
     """Sort the run_info by job_id and start_time, if job_id is not available"""
     run_info_one_type.sort(key=lambda x: (
         # Sort by increasing job_id, and put these at the end
@@ -160,6 +162,11 @@ def _sort_run_jobs(run_info_one_type):
         x.get("start_time") or "",
     ))
 
+def _update_legacy_job_type(job_type):
+    """Update legacy job types to the new job types"""
+    if job_type == "collate":
+        return "postarchive"
+    return job_type
 
 def build_job_info(
             archive_path: Path,
@@ -184,8 +191,8 @@ def build_job_info(
                     {...} //previous run jobs
                     {"job_id": "12345", ...}
                 ],
-                "collate": [
-                    {...} //previous collate jobs
+                "postarchive": [
+                    {...} //previous postarchive (collate) jobs
                     {"job_id": "12346", ...}
                 ]
             }
@@ -237,26 +244,41 @@ def build_job_info(
                 })
 
             run_num = int(data["payu_current_run"])
+
+            # Update legacy job_type before building runs dictionary ("collate" -> "postarchive")
+            updated_job_type = _update_legacy_job_type(job_type)
+
             runs.setdefault(run_num, {})
-            runs[run_num].setdefault(job_type, []).append(run_info)
+            runs[run_num].setdefault(updated_job_type, []).append(run_info)
 
     # If no job file found for any type, return {}
     if not runs:
         return {}
+        
+    status_data = _sort_run_jobs(runs, status_data, all_runs, expt)
+    status_data = _add_current_model_time(status_data, expt)
 
+    return status_data
+
+def _sort_run_jobs(runs, status_data, all_runs, expt):
+    """Sort runs and their jobs by run number and internal jobs. Filter to only the lates run if not all_runs."""
     # Sort runs by run number
     status_data["runs"] = dict(
         sorted(runs.items(), key=lambda item: int(item[0]))
     )
     # Sort internal jobs by start time
-    for run_num, run_jobs in status_data["runs"].items():
+    for _, run_jobs in status_data["runs"].items():
         for job_type in run_jobs.keys():
-            _sort_run_jobs(run_jobs[job_type])
+            _sort_jobs_by_id_and_time(run_jobs[job_type])
 
             if not all_runs:
-                # Use latest run/collate job
+                # Use latest run/postarchive job
                 run_jobs[job_type] = [run_jobs[job_type][-1]]
 
+    return status_data
+
+def _add_current_model_time(status_data, expt):
+    """Add the current model time to the latest run's run_info if the stage is model-run"""
     # Get the current model time for run jobs
     latest_run_num = max(status_data["runs"].keys())
     latest_run_info = status_data["runs"][latest_run_num]["run"][-1]
@@ -397,7 +419,7 @@ def display_job_info(data: dict[str, Any], archive_path: Path) -> None:
         print("=" * LINE_WIDTH)
         print(f"Run: {run_number}")
 
-        # Loop through the job types (run and collate) for the current run
+        # Loop through the job types (run, collate/postarchive, postscript, sync) for the current run
         for job_type, job_list in jobs.items():
             # Display internal job(s) for each type
             for job_info in job_list:
@@ -577,7 +599,7 @@ def filter_failed_jobs(data: dict[str, Any], job_types: list[str] | None = None)
 
     # If no job_types specified, default to show all job types
     if job_types is None:
-        job_types = ["run", "collate", "postscript", "sync", "catalog"] # Update to SUPPORTED_JOB_TYPES after #926 is merged. 
+        job_types = SUPPORTED_JOB_TYPES
 
     filtered_runs = {}
 

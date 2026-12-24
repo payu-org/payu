@@ -48,6 +48,9 @@ duplicate_key_warning = """
     Payu will keep the first value for this key.
     --------------------------- """
 
+# Entry point for postarchive job resources
+POSTARCHIVE_JOB_KEYS = ('walltime', 'mem', 'ncpus', 'queue', 'jobname')
+
 def movetree(src, dst, symlinks=False):
     """
     Code based on shutil copytree, but non-recursive
@@ -67,6 +70,77 @@ def movetree(src, dst, symlinks=False):
     shutil.rmtree(src)
 
 
+def _migrate_collate_config(config):
+    """Move legacy collate options into config['postarchive'] hpc resources section and config['postarchive']['mom'] section.
+    """
+    postarchive = config.get('postarchive') or {}
+
+    collate = config.pop('collate', None)
+    
+    if isinstance(collate, bool):
+        collate = {'enable': collate}
+    collate = dict(collate or {})
+
+    # Older format: top-level collate_<option> keys
+    prefixed_keys = [key for key in config if key.startswith('collate_')]
+    for key in prefixed_keys:
+        collate[key.removeprefix('collate_')] = config.pop(key)
+
+    # Return if there is no legacy collate configuration.
+    if collate == {} and not prefixed_keys:
+        return postarchive
+
+    warnings.warn(
+        "The collate options in config.yaml are deprecated. "
+        "Use the 'postarchive' section instead."
+    )
+
+    if prefixed_keys:
+        warnings.warn("The following collate-prefixed keys are deprecated: {}.".format(
+                ", ".join(prefixed_keys)))
+        warnings.warn("Instead, use the 'postarchive' section with a 'mom' subdirectory "
+                "and remove the 'collate_' prefix from the corresponding subkeys. "
+                "Configure HPC resources in the 'postarchive' section.")
+
+    mom = postarchive.get('mom', {})
+    for key, value in collate.items():
+        # For HPC resource keys, move to top-level postarchive section
+        # For collate-specific options, move to postarchive.mom section
+        section = postarchive if key in POSTARCHIVE_JOB_KEYS else mom
+
+        # Skip migrating if entry already exists
+        if key in section:
+            warnings.warn(f"Skip migrating collate option '{key}' because it already exists in the postarchive section.")
+            continue
+
+        section[key] = value
+
+    postarchive['mom'] = mom
+
+    return postarchive
+
+def is_postarchive_enabled(config):
+    """Determine whether postarchive is enabled and should be submitting a HPC job."""
+    postarchive = config.get('postarchive', {})
+
+    # If postarchive.enable is explicitly set, use that value
+    if 'enable' in postarchive:
+        return bool(postarchive['enable'])
+
+    # Extract the model config subdirectory and exclude the HPC resource keys
+    model_sections = {key: value for key, value in postarchive.items() if isinstance(value, dict)}
+
+    # If there are no model sections in postarchive, don't submit a postarchive job
+    if not model_sections:
+        return False
+
+    # If any model section is configured, submit a postarchive job
+    # By default, if a user configure a model section, they mean to enable its postarchive step
+    if any(section.get('enable', True) for section in model_sections.values()):
+        return True
+
+    return False
+    
 
 def read_config(config_fname=None):
     """Parse input configuration file and return a config dict."""
@@ -103,26 +177,7 @@ def read_config(config_fname=None):
         else:
             raise
 
-    collate_config = config.pop('collate', {})
-
-    # Transform legacy collate config options
-    if type(collate_config) is bool:
-        collate_config = {'enable': collate_config}
-
-    collatestr = 'collate_'
-    foundkeys = []
-    # Cycle through old collate config and convert to newer dict format
-    for key in list(config.keys()):
-        if key.startswith(collatestr):
-            foundkeys.append(key)
-            collate_config[key[len(collatestr):]] = config.pop(key)
-    if foundkeys:
-        print("Use of these keys is deprecated: {}.".format(
-                ", ".join(foundkeys)))
-        print("Instead use collate dictionary and subkey "
-              "without 'collate_' prefix")
-
-    config['collate'] = collate_config
+    config['postarchive'] = _migrate_collate_config(config)
 
     # Transform legacy archive config options
     archive_config = config.pop('archive', {})

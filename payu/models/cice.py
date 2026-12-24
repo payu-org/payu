@@ -12,9 +12,9 @@ http://www.apache.org/licenses/LICENSE-2.0
 from __future__ import print_function
 
 # Standard Library
-import errno
+import glob
+import subprocess
 import os
-import sys
 import shutil
 import datetime
 import struct
@@ -23,6 +23,7 @@ import tarfile
 
 # Extensions
 import f90nml
+import warnings
 
 # Local
 import payu.calendar as cal
@@ -367,8 +368,52 @@ class Cice(Model):
         for file in log_files:
             os.remove(file)
 
-    def collate(self):
-        pass
+    def postarchive(self, pa_config=None):
+        """
+        Split CICE history output into single-variable files using
+        splitnc (https://github.com/ACCESS-NRI/splitnc). The original
+        iceh-* files are removed only if splitnc succeeds."""
+        if not pa_config:
+            return
+        
+        icefiles = sorted(glob.glob(os.path.join(self.expt.output_path, 'ice', 'iceh-*')))
+
+        # Only run splitnc if unprocessed ice files exist (avoid reruns)
+        if not icefiles:
+            return
+
+        # Build a complete splitnc command based on postarchive:cice configuration
+        cmd = ['splitnc']
+        if shared_vars := pa_config.get("shared_vars"):
+            cmd += ["--shared-vars", ",".join(shared_vars)]
+
+        if excluded_vars := pa_config.get("excluded_vars"):
+            cmd += ["--excluded-vars", ",".join(excluded_vars)]
+
+        if pa_config.get('fix_cell_methods', True):
+            cmd += ['--fix-cell-methods']
+
+        if pa_config.get('skip_existing', True):
+            cmd += ['--skip-existing']
+
+        if additional_flags := pa_config.get('additional_flags'):
+            cmd.extend(additional_flags)
+
+        cmd += icefiles
+
+        # Run splitnc command in a subprocess
+        try:
+            print(f"Running splitnc command: {' '.join(cmd)}")
+            subprocess.run(cmd, check=True)
+        except (subprocess.CalledProcessError, FileNotFoundError) as e:
+            warnings.warn(f"splitnc failed, keeping original CICE history files: {e}")
+            return
+
+        for f in icefiles:
+            os.remove(f)
+
+        print("Successfully splited CICE history files into single-variable files and removed original iceh-* files.")
+        return
 
     def link_restart(self, fpath):
 
