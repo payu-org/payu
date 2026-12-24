@@ -344,6 +344,21 @@ Payu recommends keeping custom job script templates in the experiment's control 
 and committing them to Git. 
 This ensures that the templates are tracked, reproducible, and shareable.
 
+
+Running payu on an interactive session
+------------------------------
+
+To run payu on an interactive node, you may execute the following commands::
+
+   module use /path/to/modules
+   module load A_module_name/x.y.z
+   payu-run
+
+The first two commands load the modules required for the model run, as specified in the ``config.yaml`` file.
+The third command launches the payu-run script in the current session.
+Please note that executable files are searched for only in the paths added by the loaded modules 
+and the existing $PATH environment variable.
+
 Monitoring payu jobs
 ====================
 
