@@ -20,7 +20,7 @@ title = 'postarchive'
 parameters = {'description': 'Process model output files after archive, e.g. collate, add metadata to outputs'}
 
 arguments = [args.model, args.config, args.initial, args.laboratory,
-             args.dir_path, args.dry_run]
+             args.dir_path, args.dry_run, args.script_template]
 
 def submit_postarchive(counter, depends_on=None, config=None):
     """ Submit the postarchive job by calling runcmd.
@@ -38,12 +38,13 @@ def submit_postarchive(counter, depends_on=None, config=None):
 
 def runcmd(model_type=None, config_path=None, init_run=None, 
            lab_path=None, dir_path=None, dry_run=False, depends_on=None, 
-           exist_workflow=False):
+           exist_workflow=False, script_template=None):
 
     pbs_config = read_config(config_path)
     pbs_vars = cli.set_env_vars(init_run=init_run,
                                 lab_path=lab_path,
                                 dir_path=dir_path,
+                                script_template=script_template,
                                 exist_workflow=exist_workflow)
 
     postarchive_config = pbs_config.get('postarchive', {})

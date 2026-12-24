@@ -5,7 +5,7 @@ import shutil
 from pathlib import Path
 
 # import payu packages
-from payu.fsops import atomic_write_file, movetree, list_sorted_archive_dirs, get_size, resolve_script_template
+from payu.fsops import atomic_write_file, is_postarchive_enabled, movetree, list_sorted_archive_dirs, get_size, resolve_script_template
 from payu.fsops import read_config, resolve_file_path_with_symlink, _migrate_collate_config
 
 # import some common variables for testing
@@ -375,3 +375,31 @@ def test__migrate_collate_config_skip_when_overlap():
     assert any("The collate options in config.yaml are deprecated." in msg for msg in messages)
     for key in ["walltime", "enable", "exe"]:
         assert any(f"Skip migrating collate option '{key}'" in msg for msg in messages)
+
+
+@pytest.mark.parametrize(
+    "config, enable_postarchive",
+    [   
+        # If nothing is configured in postarchive, should be disabled
+        ({}, False),
+        ({"postarchive": {}}, False),
+
+        # If the top-level 'enable' is set, postarchive should follow that, disregardless of submodel settings
+        ({"postarchive": {"enable": False}}, False),
+        ({"postarchive": {"enable": False, "mom": {"enable": True}}}, False),
+        ({"postarchive": {"enable": True}}, True),
+        ({"postarchive": {"enable": True, "mom": {"enable": False}}}, True),
+        ({"postarchive": {"enable": True, "mom": {"enable": True}}}, True),
+
+        # Top-level is not set, but any model is enabled, postarchive should be enabled
+        ({"postarchive": {"mom": {"enable": True}}}, True),
+        ({"postarchive": {"mom": {"enable": False}, "cice5": {"enable": True}}}, True),
+
+        # Top-level is not set, and all models are disabled, postarchive should be disabled
+        ({"postarchive": {"mom": {"enable": False}}}, False),
+        ({"postarchive": {"mom": {"enable": False}, "cice5": {"enable": False}}}, False),
+    ],
+)
+def test_is_postarchive_enabled(config, enable_postarchive):
+    """Test that is_postarchive_enabled correctly identifies if payu need to submit a postarchive job."""
+    assert is_postarchive_enabled(config) == enable_postarchive

@@ -18,9 +18,15 @@ from .common import config as config_orig
         ({"enable": False}, {"enable": False}, "-v ${PBS_NCI_STORAGE} postscript.sh",
          None, {"postscript": None}),
 
-         # By default, postarchive is enabled, postscript is disabled, sync is disabled
+         # By default, postarchive is disabled, postscript is disabled, sync is disabled
         (None, None, None,
+         None, {}),
+
+        # If any model is enabled in postarchive, then postarchive is enabled
+        ({"mom": {"enable": True}}, None, None,
          None, {"postarchive": None}),
+        ({"mom": {"enable": False}}, None, None,
+        None, {}),
 
         # A case that no follow-up jobs are enabled
         ({"enable": False}, {"enable": False}, "",
@@ -46,32 +52,6 @@ def test_workflow_read_config(postarchive_value, sync_value, postscript, skip_st
     workflow = Workflow.read_config(config, run_number=1, skip_step=skip_step)
 
     # Assert that the workflow_steps dictionary are as expected
-    assert workflow.workflow_steps == expect_workflow
-
-
-@pytest.mark.parametrize(
-    "collate_config, postarchive_config, expect_workflow",
-    [
-        # Collate config is written 
-        ({"enable": True}, None, {"postarchive": None}),
-        ({"enable": False}, None, {}),
-
-        # Postarchive config is written
-        (None, {"enable": False}, {}),
-        (None, {"enable": True}, {"postarchive": None}),
-    ]
-)
-def test_workflow_read_config_compatible_with_collate(collate_config, postarchive_config, expect_workflow):
-    """Test that the read_config method is backward compatible with the collate key in the config.yaml."""
-    config = copy.deepcopy(config_orig)
-    if collate_config is not None:
-        config["collate"] = collate_config
-
-    if postarchive_config is not None:
-        config["postarchive"] = postarchive_config
-
-    # Assert that postarchive step is built in workflow_steps
-    workflow = Workflow.read_config(config, run_number=1)
     assert workflow.workflow_steps == expect_workflow
 
 
