@@ -1,7 +1,34 @@
 import os
 from unittest.mock import MagicMock
 import pytest
-from payu.subcommands import collate_cmd, postscript_cmd, sync_cmd
+from payu.errors import PayuConfigError
+from payu.subcommands import collate_cmd, init_cmd, postscript_cmd, sync_cmd
+
+
+@pytest.mark.parametrize("model, configured", [("unknown", "mom"), (None, "unknown")])
+def test_init_rejects_unknown_model_before_creating_directories(tmp_path, monkeypatch, model, configured):
+    lab = tmp_path / "lab"
+    config = tmp_path / "config.yaml"
+    config.write_text(f"model: {configured}\n")
+    monkeypatch.setenv("PAYU_LAB_PATH", str(lab))
+    monkeypatch.setattr(os, "umask", MagicMock())
+
+    with pytest.raises(PayuConfigError, match="Unknown model unknown"):
+        init_cmd.runcmd(model, str(config), None)
+
+    assert not lab.exists()
+
+
+def test_init_model_override_takes_precedence(tmp_path, monkeypatch):
+    lab = tmp_path / "lab"
+    config = tmp_path / "config.yaml"
+    config.write_text("model: unknown\n")
+    monkeypatch.setenv("PAYU_LAB_PATH", str(lab))
+    monkeypatch.setattr(os, "umask", MagicMock())
+
+    init_cmd.runcmd("mom", str(config), None)
+
+    assert (lab / "input").is_dir()
 
 
 def mock_experiment(lab):

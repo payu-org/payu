@@ -128,6 +128,11 @@ def get_model_type(model_type, config):
         warnings.warn(f"Assuming model is {model_type} based on "
                       "parent directory name.")
 
+    validate_model_type(model_type)
+
+
+def validate_model_type(model_type):
+    """Check an already resolved model name against the models in payu list."""
     if model_type not in supported_models:
         raise errors.PayuConfigError(f'Unknown model {model_type}')
 
